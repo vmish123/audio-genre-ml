@@ -1,0 +1,53 @@
+from typing import Protocol
+
+from audio_genre_ml.domain.entities import (
+    AudioClipInput,
+    GenrePrediction,
+    ModelInfo,
+    PredictionRecord,
+    User,
+)
+
+
+class UserRepository(Protocol):
+    """Абстракция хранилища пользователей."""
+
+    def get_by_id(self, user_id: int) -> User | None: ...
+
+    def get_by_username(self, username: str) -> User | None: ...
+
+    def create(self, username: str, hashed_password: str) -> User: ...
+
+
+class PredictionRepository(Protocol):
+    """Абстракция хранилища истории."""
+
+    def create(self, record: PredictionRecord) -> PredictionRecord: ...
+
+    def list_by_user_id(self, user_id: int) -> list[PredictionRecord]: ...
+
+
+class PasswordHasher(Protocol):
+    """Абстракция для хэширования и проверки паролей."""
+
+    def hash(self, raw_password: str) -> str: ...
+
+    def verify(self, raw_password: str, hashed_password: str) -> bool: ...
+
+
+class AudioClassifier(Protocol):
+    """Абстракция ML-модели классификации аудио."""
+
+    def predict(self, clip: AudioClipInput) -> GenrePrediction: ...
+
+    def get_model_info(self) -> ModelInfo: ...
+
+
+class MLApiClient(Protocol):
+    """Абстракция HTTP-клиента для взаимодействия с ML API."""
+
+    def predict(self, clip: AudioClipInput) -> GenrePrediction: ...
+
+    def health_check(self) -> bool: ...
+
+    def get_model_info(self) -> ModelInfo: ...
