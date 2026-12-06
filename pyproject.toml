@@ -1,17 +1,88 @@
 [project]
 name = "audio-genre-ml"
 version = "0.1.0"
-description = "Add your description here"
+description = "ML-сервис классификации музыкальных жанров"
 readme = "README.md"
 authors = [
     { name = "vmish123", email = "viktormishuran@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.0",
+    "pydantic-settings>=2.16.0",
+]
 
-[project.scripts]
-audio-genre-ml = "audio_genre_ml:main"
+[dependency-groups]
+web = [
+    "flask>=3.1.3",
+    "flask-wtf>=1.3.0",
+    "sqlalchemy>=2.1.0",
+    "psycopg2-binary>=2.9.9",
+    "httpx>=0.27.0",
+    "werkzeug>=3.1.9",
+]
+ml = [
+    "fastapi>=0.165.0",
+    "uvicorn[standard]>=0.30.0",
+    "torch>=2.12.0",
+    "transformers>=5.20.0",
+    "librosa>=1.0.1",
+    "soundfile>=0.12.1",
+    "numpy>=2.0.0",
+    "sqlalchemy[asyncio]>=2.1.0",
+    "asyncpg>=0.32.0",
+]
+db = [
+    "alembic>=1.20.0",
+    "sqlalchemy>=2.1.0",
+    "psycopg2-binary>=2.9.9",
+]
+dev = [
+    "mypy>=2.4.0",
+    "ruff>=0.17.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=0.24.0",
+    "pre-commit>=4.0.0",
+    "commitizen>=4.20.0",
+]
 
 [build-system]
-requires = ["uv_build>=0.13.8,<0.14.0"]
-build-backend = "uv_build"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/audio_genre_ml"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = [
+    "transformers.*",
+    "librosa.*",
+    "soundfile.*",
+    "flask_wtf.*",
+    "wtforms.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version = "0.1.0"
