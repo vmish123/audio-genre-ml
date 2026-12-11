@@ -1,21 +1,26 @@
 from audio_genre_ml.domain.entities import (
     AudioClipInput,
+    AudioMetadata,
     GenrePrediction,
     ModelInfo,
     PredictionRecord,
     User,
 )
 from audio_genre_ml.domain.exceptions import (
+    AudioNotFoundError,
     DomainError,
     InvalidAudioError,
     InvalidCredentialsError,
     InvalidUsernameError,
     PredictionServiceError,
+    TaggingError,
     UserAlreadyExistsError,
     ValidationError,
 )
 from audio_genre_ml.domain.interfaces import (
     AudioClassifier,
+    AudioFileStorage,
+    AudioTagEditor,
     MLApiClient,
     PasswordHasher,
     PredictionRepository,
@@ -40,4 +45,9 @@ __all__ = [
     "UserAlreadyExistsError",
     "UserRepository",
     "ValidationError",
+    "AudioFileStorage",
+    "AudioMetadata",
+    "AudioNotFoundError",
+    "AudioTagEditor",
+    "TaggingError",
 ]

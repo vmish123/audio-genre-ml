@@ -2,6 +2,7 @@ from typing import Protocol
 
 from audio_genre_ml.domain.entities import (
     AudioClipInput,
+    AudioMetadata,
     GenrePrediction,
     ModelInfo,
     PredictionRecord,
@@ -25,6 +26,8 @@ class PredictionRepository(Protocol):
     def create(self, record: PredictionRecord) -> PredictionRecord: ...
 
     def list_by_user_id(self, user_id: int) -> list[PredictionRecord]: ...
+
+    def get_by_id(self, record_id: int) -> PredictionRecord | None: ...
 
 
 class PasswordHasher(Protocol):
@@ -51,3 +54,23 @@ class MLApiClient(Protocol):
     def health_check(self) -> bool: ...
 
     def get_model_info(self) -> ModelInfo: ...
+
+
+class AudioTagEditor(Protocol):
+    """Абстракция для чтения и записи метаданных аудиофайла."""
+
+    def read_tags(self, audio_bytes: bytes, filename: str) -> AudioMetadata: ...
+
+    def write_tags(self, audio_bytes: bytes, filename: str, metadata: AudioMetadata) -> bytes: ...
+
+
+class AudioFileStorage(Protocol):
+    """Абстракция временного хранилища загруженных аудиофайлов."""
+
+    def save(self, user_id: int, filename: str, data: bytes) -> str: ...
+
+    def load(self, file_key: str) -> bytes: ...
+
+    def exists(self, file_key: str) -> bool: ...
+
+    def delete(self, file_key: str) -> None: ...

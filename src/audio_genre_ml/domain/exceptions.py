@@ -24,3 +24,11 @@ class InvalidCredentialsError(DomainError):
 
 class PredictionServiceError(DomainError):
     """Ошибка при обращении к сервису классификации аудио."""
+
+
+class AudioNotFoundError(DomainError):
+    """Запрошенный аудиофайл не найден или недоступен пользователю."""
+
+
+class TaggingError(DomainError):
+    """Ошибка при чтении или записи метаданных аудиофайла."""

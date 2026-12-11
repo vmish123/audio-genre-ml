@@ -14,6 +14,8 @@ MIN_CLIP_DURATION_SEC: float = 1.0
 MAX_CLIP_DURATION_SEC: float = 30.0
 MIN_USERNAME_LEN: int = 3
 MAX_USERNAME_LEN: int = 50
+MIN_RELEASE_YEAR: int = 1000
+MAX_RELEASE_YEAR: int = 2026
 
 
 @dataclass(slots=True)
@@ -123,3 +125,25 @@ class PredictionRecord:
     confidence: float
     top_scores: dict[str, float]
     created_at: datetime
+    file_key: str | None = None
+
+
+@dataclass(slots=True)
+class AudioMetadata:
+    """Метаданные (ID3/Vorbis теги) аудиофайла."""
+
+    title: str = ""
+    artist: str = ""
+    album: str = ""
+    year: int | None = None
+    genre: str = ""
+
+    def __post_init__(self) -> None:
+        self.title = self.title.strip()
+        self.artist = self.artist.strip()
+        self.album = self.album.strip()
+        self.genre = self.genre.strip()
+        if self.year is not None and not (MIN_RELEASE_YEAR <= self.year <= MAX_RELEASE_YEAR):
+            raise ValidationError(
+                f"Год выпуска должен быть в диапазоне от {MIN_RELEASE_YEAR} до {MAX_RELEASE_YEAR}."
+            )
