@@ -1,0 +1,149 @@
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from audio_genre_ml.domain.exceptions import (
+    InvalidAudioError,
+    InvalidUsernameError,
+    ValidationError,
+)
+
+ALLOWED_AUDIO_EXTENSIONS: frozenset[str] = frozenset({".mp3", ".wav", ".flac", ".ogg"})
+MAX_AUDIO_SIZE_BYTES: int = 20 * 1024 * 1024  # 20 МБ
+MIN_CLIP_DURATION_SEC: float = 1.0
+MAX_CLIP_DURATION_SEC: float = 30.0
+MIN_USERNAME_LEN: int = 3
+MAX_USERNAME_LEN: int = 50
+MIN_RELEASE_YEAR: int = 1000
+MAX_RELEASE_YEAR: int = 2026
+
+
+@dataclass(slots=True)
+class User:
+    """Доменная сущность пользователя."""
+
+    id: int | None
+    username: str
+    hashed_password: str
+    created_at: datetime
+
+    def __post_init__(self) -> None:
+        cleaned = self.username.strip()
+        if not (MIN_USERNAME_LEN <= len(cleaned) <= MAX_USERNAME_LEN):
+            raise InvalidUsernameError(
+                f"Имя пользователя должно содержать от {MIN_USERNAME_LEN} "
+                f"до {MAX_USERNAME_LEN} символов."
+            )
+        if " " in cleaned:
+            raise InvalidUsernameError("Имя пользователя не должно содержать пробелы.")
+        self.username = cleaned
+
+
+@dataclass(frozen=True, slots=True)
+class AudioClipInput:
+    """Входной аудиофрагмент и параметры его анализа."""
+
+    filename: str
+    audio_bytes: bytes
+    clip_offset_sec: float = 0.0
+    clip_duration_sec: float = 15.0
+
+    def __post_init__(self) -> None:
+        if not self.filename.strip():
+            raise InvalidAudioError("Имя файла не может быть пустым.")
+
+        ext = Path(self.filename).suffix.lower()
+        if ext not in ALLOWED_AUDIO_EXTENSIONS:
+            allowed = ", ".join(sorted(ALLOWED_AUDIO_EXTENSIONS))
+            raise InvalidAudioError(f"Неподдерживаемый формат '{ext}'. Допустимы: {allowed}.")
+
+        if not self.audio_bytes:
+            raise InvalidAudioError("Аудиофайл пустой.")
+
+        if len(self.audio_bytes) > MAX_AUDIO_SIZE_BYTES:
+            max_mb = MAX_AUDIO_SIZE_BYTES // (1024 * 1024)
+            raise InvalidAudioError(f"Размер файла превышает допустимые {max_mb} МБ.")
+
+        if self.clip_offset_sec < 0.0:
+            raise InvalidAudioError("Смещение начала фрагмента не может быть отрицательным.")
+
+        if not (MIN_CLIP_DURATION_SEC <= self.clip_duration_sec <= MAX_CLIP_DURATION_SEC):
+            raise InvalidAudioError(
+                f"Длительность фрагмента должна быть от {MIN_CLIP_DURATION_SEC} "
+                f"до {MAX_CLIP_DURATION_SEC} сек."
+            )
+
+    @property
+    def file_extension(self) -> str:
+        """Возвращает расширение файла с точкой в нижнем регистре."""
+        return Path(self.filename).suffix.lower()
+
+    @property
+    def file_size_kb(self) -> int:
+        """Возвращает размер файла в килобайтах."""
+        return max(1, len(self.audio_bytes) // 1024)
+
+
+@dataclass(frozen=True, slots=True)
+class GenrePrediction:
+    """Результат предсказания жанра аудиофайла."""
+
+    predicted_genre: str
+    confidence: float
+    top_scores: dict[str, float]
+
+    def __post_init__(self) -> None:
+        if not self.predicted_genre.strip():
+            raise ValidationError("Предсказанный жанр не может быть пустым.")
+        if not (0.0 <= self.confidence <= 1.0):
+            raise ValidationError("Уверенность модели должна быть в диапазоне от 0.0 до 1.0.")
+
+
+@dataclass(frozen=True, slots=True)
+class ModelInfo:
+    """Метаданные загруженной ML-модели."""
+
+    model_name: str
+    version: str
+    task: str
+    target_sample_rate: int
+    classes: list[str]
+    feature_schema: dict[str, str]
+
+
+@dataclass(slots=True)
+class PredictionRecord:
+    """Запись истории классификации пользователя."""
+
+    id: int | None
+    user_id: int
+    filename: str
+    file_size_kb: int
+    clip_offset_sec: float
+    clip_duration_sec: float
+    predicted_genre: str
+    confidence: float
+    top_scores: dict[str, float]
+    created_at: datetime
+    file_key: str | None = None
+
+
+@dataclass(slots=True)
+class AudioMetadata:
+    """Метаданные (ID3/Vorbis теги) аудиофайла."""
+
+    title: str = ""
+    artist: str = ""
+    album: str = ""
+    year: int | None = None
+    genre: str = ""
+
+    def __post_init__(self) -> None:
+        self.title = self.title.strip()
+        self.artist = self.artist.strip()
+        self.album = self.album.strip()
+        self.genre = self.genre.strip()
+        if self.year is not None and not (MIN_RELEASE_YEAR <= self.year <= MAX_RELEASE_YEAR):
+            raise ValidationError(
+                f"Год выпуска должен быть в диапазоне от {MIN_RELEASE_YEAR} до {MAX_RELEASE_YEAR}."
+            )
