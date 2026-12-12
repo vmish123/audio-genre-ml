@@ -1,0 +1,143 @@
+import logging
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import librosa
+import numpy as np
+import torch
+from numpy.typing import NDArray
+from transformers import AutoFeatureExtractor, AutoModelForAudioClassification
+
+from audio_genre_ml.domain import (
+    AudioClipInput,
+    GenrePrediction,
+    InvalidAudioError,
+    ModelInfo,
+)
+from audio_genre_ml.infrastructure.ml.genres import AUDIOSET_GENRE_LABELS
+
+DEFAULT_MODEL_VERSION: str = "1.0.0"
+TOP_K_SCORES: int = 5
+
+
+class HuggingFaceAudioClassifier:
+    """Реализация AudioClassifier поверх PyTorch и модели MIT/ast-finetuned-audioset."""
+
+    def __init__(self, model_name: str, logger: logging.Logger | None = None) -> None:
+        self._model_name = model_name
+        self._logger = logger or logging.getLogger(__name__)
+        self._device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+        self._logger.info(
+            "Загрузка модели '%s' на устройство '%s'...",
+            self._model_name,
+            self._device,
+        )
+        self._feature_extractor: Any = AutoFeatureExtractor.from_pretrained(self._model_name)
+        self._model: Any = AutoModelForAudioClassification.from_pretrained(self._model_name)
+        self._model.to(self._device)
+        self._model.eval()
+
+        self._target_sample_rate = int(getattr(self._feature_extractor, "sampling_rate", 16000))
+        raw_id2label: dict[Any, Any] = getattr(self._model.config, "id2label", {})
+        full_id2label: dict[int, str] = {int(k): str(v) for k, v in raw_id2label.items()}
+
+        model_type = str(getattr(self._model.config, "model_type", ""))
+        if model_type == "audio-spectrogram-transformer" and len(full_id2label) == 527:
+            self._active_labels: dict[int, str] = {
+                idx: label for idx, label in AUDIOSET_GENRE_LABELS.items() if idx in full_id2label
+            }
+        else:
+            self._active_labels = full_id2label
+
+        self._active_indices: list[int] = sorted(self._active_labels)
+        self._logger.info(
+            "Модель '%s' загружена.",
+            self._model_name,
+            len(self._active_indices),
+            self._target_sample_rate,
+        )
+
+    def _decode_audio(self, clip: AudioClipInput) -> NDArray[np.float32]:
+        """Декодирует выбранный фрагмент аудио в моно-сигнал с целевой частотой."""
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix=clip.file_extension, delete=False) as tmp:
+                tmp.write(clip.audio_bytes)
+                tmp_path = Path(tmp.name)
+
+            raw_waveform, _ = librosa.load(
+                str(tmp_path),
+                sr=self._target_sample_rate,
+                mono=True,
+                offset=clip.clip_offset_sec,
+                duration=clip.clip_duration_sec,
+            )
+            waveform: NDArray[np.float32] = np.asarray(raw_waveform, dtype=np.float32)
+        except Exception as exc:
+            raise InvalidAudioError(f"Не удалось декодировать аудиофайл: {exc}") from exc
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+
+        if waveform.size == 0:
+            raise InvalidAudioError("Выбранный фрагмент аудио оказался пустым.")
+        return waveform
+
+    def predict(self, clip: AudioClipInput) -> GenrePrediction:
+        """Выполняет инференс PyTorch-модели с фильтрацией по музыкальным жанрам."""
+        waveform = self._decode_audio(clip)
+
+        raw_inputs: dict[str, torch.Tensor] = self._feature_extractor(
+            waveform,
+            sampling_rate=self._target_sample_rate,
+            return_tensors="pt",
+        )
+        tensor_inputs: dict[str, torch.Tensor] = {
+            key: value.to(self._device) for key, value in raw_inputs.items()
+        }
+
+        with torch.no_grad():
+            outputs = self._model(**tensor_inputs)
+            logits: torch.Tensor = outputs.logits[0]
+            genre_logits = logits[self._active_indices]
+            probs = torch.softmax(genre_logits, dim=-1)
+
+        probs_list: list[float] = [float(val) for val in probs.detach().cpu().tolist()]
+        scored = sorted(
+            (
+                (self._active_labels[idx], score)
+                for idx, score in zip(self._active_indices, probs_list, strict=True)
+            ),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+
+        top_genre, raw_top_conf = scored[0]
+        confidence = min(1.0, max(0.0, round(raw_top_conf, 4)))
+        top_scores = {
+            genre: min(1.0, max(0.0, round(score, 4))) for genre, score in scored[:TOP_K_SCORES]
+        }
+        return GenrePrediction(
+            predicted_genre=top_genre,
+            confidence=confidence,
+            top_scores=top_scores,
+        )
+
+    def get_model_info(self) -> ModelInfo:
+        """Возвращает метаинформацию о модели, поддерживаемых жанрах и признаках."""
+        classes = [self._active_labels[idx] for idx in self._active_indices]
+        return ModelInfo(
+            model_name=self._model_name,
+            version=DEFAULT_MODEL_VERSION,
+            task="audio-classification",
+            target_sample_rate=self._target_sample_rate,
+            classes=classes,
+            feature_schema={
+                "filename": "string (имя файла с расширением .mp3/.wav/.flac/.ogg)",
+                "audio_base64": "string (аудиофайл в кодировке base64)",
+                "clip_offset_sec": "float (смещение начала фрагмента в сек, >= 0.0)",
+                "clip_duration_sec": "float (длительность фрагмента в сек, 1.0..10.0)",
+            },
+        )
