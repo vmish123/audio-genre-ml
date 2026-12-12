@@ -12,7 +12,7 @@ from audio_genre_ml.infrastructure.db import (
     SqlAlchemyUserRepository,
     create_sync_session_factory,
 )
-from audio_genre_ml.infrastructure.security import WerkzeugPasswordHasher
+from audio_genre_ml.infrastructure.security import BcryptPasswordHasher
 
 
 @pytest.fixture()
@@ -132,10 +132,11 @@ def test_prediction_repository_create_get_and_list_order(
     assert bob_history[0].predicted_genre == "rock"
 
 
-def test_werkzeug_password_hasher() -> None:
-    hasher = WerkzeugPasswordHasher()
+def test_bcrypt_password_hasher() -> None:
+    hasher = BcryptPasswordHasher(rounds=4)
     hashed = hasher.hash("SuperSecret123")
 
     assert hashed != "SuperSecret123"
+    assert hashed.startswith("$2b$")
     assert hasher.verify("SuperSecret123", hashed) is True
     assert hasher.verify("WrongPassword", hashed) is False
