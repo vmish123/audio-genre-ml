@@ -6,6 +6,7 @@ from audio_genre_ml.domain import (
     AudioClipInput,
     AudioMetadata,
     AudioNotFoundError,
+    GenrePrediction,
     PredictionRecord,
     PredictionServiceError,
 )
@@ -86,10 +87,11 @@ def test_tagging_service_reads_and_applies_tags_for_owner() -> None:
     assert record.id is not None
 
     tagging = AudioTaggingService(tag_editor=editor, file_storage=storage, prediction_repo=repo)
-    loaded_rec, meta = tagging.get_track_for_editing(user_id=1, record_id=record.id)
-    assert loaded_rec.id == record.id
-    assert meta.title == "Ode"
-    assert meta.genre == "classical"
+    ctx = tagging.get_track_for_editing(user_id=1, record_id=record.id)
+    assert ctx.record.id == record.id
+    assert ctx.has_audio is True
+    assert ctx.metadata.title == "Ode"
+    assert ctx.metadata.genre == "classical"
 
     export_name, updated_bytes = tagging.apply_tags_and_export(
         user_id=1,
@@ -129,3 +131,26 @@ def test_tagging_service_blocks_access_to_other_users_track() -> None:
 
     with pytest.raises(AudioNotFoundError):
         tagging.get_audio_bytes(user_id=2, record_id=record.id)
+
+
+def test_get_user_history_with_stats_calculates_relative_confidence() -> None:
+    client = FakeMLApiClient(
+        prediction=GenrePrediction(
+            predicted_genre="Rock",
+            confidence=0.40,
+            top_scores={"Rock": 0.40, "Metal": 0.10},
+        )
+    )
+    repo = FakePredictionRepository()
+    storage = FakeAudioFileStorage()
+    service = PredictionHistoryService(ml_client=client, prediction_repo=repo, file_storage=storage)
+
+    clip = AudioClipInput(filename="riff.wav", audio_bytes=b"sound")
+    rec = service.predict_and_save(user_id=3, clip=clip)
+    assert rec.relative_confidence == 80.0
+
+    records, stats = service.get_user_history_with_stats(user_id=3)
+    assert len(records) == 1
+    assert stats.total == 1
+    assert stats.top_genre == "Rock"
+    assert stats.avg_confidence == 80.0

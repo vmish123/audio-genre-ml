@@ -2,9 +2,11 @@ from audio_genre_ml.domain.entities import (
     AudioClipInput,
     AudioMetadata,
     GenrePrediction,
+    HistoryStats,
     LogEntry,
     ModelInfo,
     PredictionRecord,
+    TrackEditingContext,
     User,
 )
 from audio_genre_ml.domain.exceptions import (
@@ -20,6 +22,7 @@ from audio_genre_ml.domain.exceptions import (
     ValidationError,
 )
 from audio_genre_ml.domain.interfaces import (
+    AsyncDatabaseHealthChecker,
     AudioClassifier,
     AudioFileStorage,
     AudioTagEditor,
@@ -56,4 +59,7 @@ __all__ = [
     "UserAlreadyExistsError",
     "UserRepository",
     "ValidationError",
+    "HistoryStats",
+    "TrackEditingContext",
+    "AsyncDatabaseHealthChecker",
 ]

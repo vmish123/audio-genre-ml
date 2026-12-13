@@ -18,7 +18,7 @@ class RegisterForm(FlaskForm):
         "Пароль",
         validators=[
             DataRequired(message="Введите пароль."),
-            Length(min=6, max=72, message="Пароль должен быть от 6 до 72 символов."),
+            Length(min=8, max=72, message="Пароль должен быть от 8 до 72 символов."),
         ],
     )
     confirm_password = PasswordField(
@@ -40,7 +40,7 @@ class LoginForm(FlaskForm):
 
 
 class UploadAudioForm(FlaskForm):
-    """Форма загрузки аудиофайла (Шаг 1 анализа)."""
+    """Форма загрузки аудиофайла."""
 
     audio_file = FileField(
         "Аудиофайл (.mp3, .wav, .flac, .ogg)",
@@ -67,7 +67,7 @@ class PredictSegmentForm(FlaskForm):
         "Длительность анализа",
         default=10.0,
         validators=[
-            NumberRange(min=1.0, max=30.0, message="Длительность должна быть от 1 до 10 сек.")
+            NumberRange(min=1.0, max=30.0, message="Длительность должна быть от 1 до 30 сек.")
         ],
     )
     submit = SubmitField("Подтвердить")

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from audio_genre_ml.domain import (
     AudioClipInput,
     AudioFileStorage,
+    HistoryStats,
     MLApiClient,
     ModelInfo,
     PredictionRecord,
@@ -91,3 +92,42 @@ class PredictionHistoryService:
     def get_model_info(self) -> ModelInfo:
         """Возвращает метаинформацию о модели из ML API."""
         return self._ml_client.get_model_info()
+
+    def get_user_history_with_stats(
+        self, user_id: int
+    ) -> tuple[list[PredictionRecord], HistoryStats]:
+        """Возвращает историю предсказаний пользователя и сводную статистику."""
+        records = self.get_user_history(user_id)
+        if not records:
+            return records, HistoryStats(total=0, top_genre="—", avg_confidence=0.0)
+
+        counts: dict[str, int] = {}
+        for rec in records:
+            counts[rec.predicted_genre] = counts.get(rec.predicted_genre, 0) + 1
+        top_genre = max(counts.items(), key=lambda item: item[1])[0]
+        avg_conf = round(sum(rec.relative_confidence for rec in records) / len(records), 1)
+        return records, HistoryStats(
+            total=len(records),
+            top_genre=top_genre,
+            avg_confidence=avg_conf,
+        )
+
+    def predict_from_draft(
+        self,
+        user_id: int,
+        draft_key: str,
+        filename: str,
+        clip_offset_sec: float,
+        clip_duration_sec: float,
+    ) -> PredictionRecord:
+        """Загружает черновик, выполняет классификацию и удаляет временный файл."""
+        audio_bytes = self._file_storage.load(draft_key)
+        clip = AudioClipInput(
+            filename=filename,
+            audio_bytes=audio_bytes,
+            clip_offset_sec=clip_offset_sec,
+            clip_duration_sec=clip_duration_sec,
+        )
+        record = self.predict_and_save(user_id=user_id, clip=clip)
+        self._file_storage.delete(draft_key)
+        return record

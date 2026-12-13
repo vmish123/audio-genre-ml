@@ -61,7 +61,7 @@
                 <td>
                     <span class="badge bg-primary">{{ rec.predicted_genre }}</span>
                 </td>
-                <td>{{ (rec.confidence * 100)|round(1) }}%</td>
+                <td>{{ rec.relative_confidence }}%</td>
                 <td class="text-end">
                     <a
                             href="{{ url_for('tracks.track_detail', record_id=rec.id) }}"

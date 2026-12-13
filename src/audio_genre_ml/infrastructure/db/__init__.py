@@ -4,6 +4,7 @@ from audio_genre_ml.infrastructure.db.repositories import (
     SqlAlchemyUserRepository,
 )
 from audio_genre_ml.infrastructure.db.session import (
+    SqlAlchemyAsyncHealthChecker,
     create_async_db_engine,
     create_async_session_factory,
     create_sync_engine,
@@ -20,4 +21,5 @@ __all__ = [
     "create_async_session_factory",
     "create_sync_engine",
     "create_sync_session_factory",
+    "SqlAlchemyAsyncHealthChecker",
 ]
