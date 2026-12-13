@@ -61,7 +61,13 @@ class SqlAlchemyPredictionRepository:
         pred_data = model.prediction
         raw_scores = pred_data.get("top_scores", {})
         top_scores = (
-            {str(k): float(v) for k, v in raw_scores.items()}
+            dict(
+                sorted(
+                    ((str(k), float(v)) for k, v in raw_scores.items()),
+                    key=lambda item: item[1],
+                    reverse=True,
+                )
+            )
             if isinstance(raw_scores, dict)
             else {}
         )

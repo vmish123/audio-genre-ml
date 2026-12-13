@@ -16,6 +16,7 @@ MIN_USERNAME_LEN: int = 3
 MAX_USERNAME_LEN: int = 50
 MIN_RELEASE_YEAR: int = 1000
 MAX_RELEASE_YEAR: int = 2026
+MAX_COVER_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 МБ
 
 
 @dataclass(slots=True)
@@ -137,6 +138,9 @@ class AudioMetadata:
     album: str = ""
     year: int | None = None
     genre: str = ""
+    duration_sec: float = 0.0
+    cover_data: bytes | None = None
+    cover_mime: str | None = None
 
     def __post_init__(self) -> None:
         self.title = self.title.strip()
@@ -147,3 +151,6 @@ class AudioMetadata:
             raise ValidationError(
                 f"Год выпуска должен быть в диапазоне от {MIN_RELEASE_YEAR} до {MAX_RELEASE_YEAR}."
             )
+        if self.cover_data is not None and len(self.cover_data) > MAX_COVER_SIZE_BYTES:
+            max_mb = MAX_COVER_SIZE_BYTES // (1024 * 1024)
+            raise ValidationError(f"Размер обложки превышает допустимые {max_mb} МБ.")

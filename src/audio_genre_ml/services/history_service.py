@@ -5,6 +5,7 @@ from audio_genre_ml.domain import (
     AudioClipInput,
     AudioFileStorage,
     MLApiClient,
+    ModelInfo,
     PredictionRecord,
     PredictionRepository,
     PredictionServiceError,
@@ -82,3 +83,11 @@ class PredictionHistoryService:
         """Возвращает историю предсказаний указанного пользователя."""
         self._logger.info("Запрос истории предсказаний для user_id=%s.", user_id)
         return self._prediction_repo.list_by_user_id(user_id)
+
+    def check_ml_health(self) -> bool:
+        """Проверяет доступность ML API."""
+        return self._ml_client.health_check()
+
+    def get_model_info(self) -> ModelInfo:
+        """Возвращает метаинформацию о модели из ML API."""
+        return self._ml_client.get_model_info()

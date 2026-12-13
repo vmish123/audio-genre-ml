@@ -89,3 +89,8 @@ asyncio_mode = "auto"
 [tool.commitizen]
 name = "cz_conventional_commits"
 version = "0.1.0"
+
+[[tool.mypy.overrides]]
+module = ["audio_genre_ml.web.forms"]
+disallow_subclassing_any = false
+disallow_untyped_calls = false

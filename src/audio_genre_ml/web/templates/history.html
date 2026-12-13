@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}История запросов - AudioGenre ML{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">История ваших классификаций</h1>
+    <a href="{{ url_for('predict.index') }}" class="btn btn-primary">Новый трек</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm text-center">
+            <div class="card-body">
+                <div class="text-muted small">Всего обработано треков</div>
+                <div class="h3 mb-0">{{ stats.total }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm text-center">
+            <div class="card-body">
+                <div class="text-muted small">Самый частый жанр</div>
+                <div class="h3 mb-0 text-primary">{{ stats.top_genre }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm text-center">
+            <div class="card-body">
+                <div class="text-muted small">Средняя уверенность</div>
+                <div class="h3 mb-0">{{ stats.avg_confidence }}%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if records %}
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle mb-0">
+            <thead class="table-dark">
+            <tr>
+                <th>Дата</th>
+                <th>Файл</th>
+                <th>Фрагмент</th>
+                <th>Предсказанный жанр</th>
+                <th>Уверенность</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for rec in records %}
+            <tr>
+                <td class="small text-muted">
+                    {{ rec.created_at.strftime('%d.%m.%Y %H:%M') }}
+                </td>
+                <td class="fw-semibold">{{ rec.filename }}</td>
+                <td class="small">
+                    с {{ rec.clip_offset_sec }} ({{ rec.clip_duration_sec }} с)
+                </td>
+                <td>
+                    <span class="badge bg-primary">{{ rec.predicted_genre }}</span>
+                </td>
+                <td>{{ (rec.confidence * 100)|round(1) }}%</td>
+                <td class="text-end">
+                    <a
+                            href="{{ url_for('tracks.track_detail', record_id=rec.id) }}"
+                            class="btn btn-outline-primary btn-sm"
+                    >
+                        Открыть
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    Вы ещё не анализировали ни одного трека.
+    <a href="{{ url_for('predict.index') }}" class="alert-link">Загрузить первый трек</a>.
+</div>
+{% endif %}
+{% endblock %}

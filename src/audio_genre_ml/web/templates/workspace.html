@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Выбор фрагмента - AudioGenre ML{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h4 mb-0">Выбор фрагмента для анализа</h2>
+                    <a href="{{ url_for('predict.index') }}" class="btn btn-outline-secondary btn-sm">
+                        Загрузить другой файл
+                    </a>
+                </div>
+
+                <div class="bg-light border rounded p-3 mb-4">
+                    <div class="fw-semibold mb-1">{{ filename }}</div>
+                    <div class="small text-muted mb-2">
+                        Длительность: <strong>{{ duration_sec }} сек</strong>
+                        {% if metadata.artist or metadata.title %}
+                        | Текущие теги: {{ metadata.artist or '-' }} - {{ metadata.title or '-' }}
+                        {% endif %}
+                    </div>
+                    <audio
+                            id="audioPreview"
+                            controls
+                            class="w-100"
+                            src="{{ url_for('predict.stream_draft') }}"
+                    >
+                        Ваш браузер не поддерживает HTML5-аудио.
+                    </audio>
+                </div>
+
+                <form method="post" action="{{ url_for('predict.predict') }}">
+                    {{ form.hidden_tag() }}
+
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="clip_offset_sec" class="form-label fw-semibold mb-0">
+                                Начало фрагмента (сек)
+                            </label>
+                            <output id="offsetOut" class="badge bg-primary fs-6">
+                                {{ (form.clip_offset_sec.data or 0)|int }} сек
+                            </output>
+                        </div>
+                        <input
+                                type="range"
+                                class="form-range"
+                                id="clip_offset_sec"
+                                name="clip_offset_sec"
+                                min="0"
+                                max="{{ max_offset }}"
+                                step="1"
+                                value="{{ (form.clip_offset_sec.data or 0)|int }}"
+                                oninput="document.getElementById('offsetOut').value = this.value + ' сек'"
+                        >
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <span class="small text-muted">0 сек - {{ max_offset }} сек</span>
+                            <button
+                                    type="button"
+                                    class="btn btn-outline-primary btn-sm"
+                                    onclick="var t = Math.min({{ max_offset }}, Math.floor(document.getElementById('audioPreview').currentTime || 0)); document.getElementById('clip_offset_sec').value = t; document.getElementById('offsetOut').value = t + ' сек';"
+                            >
+                                Взять текущую секунду из плеера
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="clip_duration_sec" class="form-label fw-semibold mb-0">
+                                Длительность фрагмента (сек)
+                            </label>
+                            <output id="durationOut" class="badge bg-secondary fs-6">
+                                {{ (form.clip_duration_sec.data or 10)|int }} сек
+                            </output>
+                        </div>
+                        <input
+                                type="range"
+                                class="form-range"
+                                id="clip_duration_sec"
+                                name="clip_duration_sec"
+                                min="1"
+                                max="10"
+                                step="1"
+                                value="{{ (form.clip_duration_sec.data or 10)|int }}"
+                                oninput="document.getElementById('durationOut').value = this.value + ' сек'"
+                        >
+                    </div>
+
+                    {{ form.submit(class="btn btn-success btn-lg w-100") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

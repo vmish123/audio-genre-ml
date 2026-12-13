@@ -4,7 +4,8 @@ from typing import Any
 
 import mutagen
 from mutagen import id3 as mutagen_id3
-from mutagen.flac import FLAC
+from mutagen.flac import FLAC, Picture
+from mutagen.id3 import APIC
 from mutagen.mp3 import MP3
 from mutagen.oggvorbis import OggVorbis
 from mutagen.wave import WAVE
@@ -24,8 +25,12 @@ class MutagenAudioTagEditor:
                 return year
         return None
 
+    @staticmethod
+    def _detect_image_mime(image_bytes: bytes) -> str:
+        return "image/png" if image_bytes.startswith(b"\x89PNG") else "image/jpeg"
+
     def read_tags(self, audio_bytes: bytes, filename: str) -> AudioMetadata:
-        """Считывает существующие теги из байтов аудиофайла."""
+        """Считывает существующие теги, длительность и обложку из байтов аудиофайла."""
         ext = Path(filename).suffix.lower()
         tmp_path: Path | None = None
         try:
@@ -34,10 +39,18 @@ class MutagenAudioTagEditor:
                 tmp_path = Path(tmp.name)
 
             audio = mutagen.File(str(tmp_path))
-            if audio is None or not audio.tags:
+            if audio is None:
                 return AudioMetadata()
 
+            audio_info: Any = getattr(audio, "info", None)
+            duration_sec = round(float(getattr(audio_info, "length", 0.0)), 1)
+            if not audio.tags:
+                return AudioMetadata(duration_sec=duration_sec)
+
             tags: Any = audio.tags
+            cover_data: bytes | None = None
+            cover_mime: str | None = None
+
             if isinstance(audio, (MP3, WAVE)):
                 title = str(tags["TIT2"].text[0]) if "TIT2" in tags else ""
                 artist = str(tags["TPE1"].text[0]) if "TPE1" in tags else ""
@@ -48,24 +61,49 @@ class MutagenAudioTagEditor:
                     raw_year = str(tags["TDRC"].text[0])
                 elif "TYER" in tags:
                     raw_year = str(tags["TYER"].text[0])
+
+                for tag in tags.values():
+                    if isinstance(tag, APIC):
+                        raw_pic = getattr(tag, "data", None)
+                        raw_mime = getattr(tag, "mime", None)
+                        if isinstance(raw_pic, (bytes, bytearray)):
+                            cover_data = bytes(raw_pic)
+                            cover_mime = str(raw_mime) if raw_mime else "image/jpeg"
+                        break
+
                 return AudioMetadata(
                     title=title,
                     artist=artist,
                     album=album,
                     year=self._extract_year(raw_year),
                     genre=genre,
+                    duration_sec=duration_sec,
+                    cover_data=cover_data,
+                    cover_mime=cover_mime,
                 )
 
             if isinstance(audio, (FLAC, OggVorbis)):
+                if isinstance(audio, FLAC):
+                    pictures: list[Any] = list(getattr(audio, "pictures", []))
+                    if pictures:
+                        raw_pic = getattr(pictures[0], "data", None)
+                        raw_mime = getattr(pictures[0], "mime", None)
+                        if isinstance(raw_pic, (bytes, bytearray)):
+                            cover_data = bytes(raw_pic)
+                            cover_mime = str(raw_mime) if raw_mime else "image/jpeg"
+
                 return AudioMetadata(
                     title=str(tags.get("title", [""])[0]),
                     artist=str(tags.get("artist", [""])[0]),
                     album=str(tags.get("album", [""])[0]),
                     year=self._extract_year(str(tags.get("date", [""])[0])),
                     genre=str(tags.get("genre", [""])[0]),
+                    duration_sec=duration_sec,
+                    cover_data=cover_data,
+                    cover_mime=cover_mime,
                 )
 
-            return AudioMetadata()
+            return AudioMetadata(duration_sec=duration_sec)
         except Exception as exc:
             raise TaggingError(f"Ошибка при чтении тегов файла '{filename}': {exc}") from exc
         finally:
@@ -73,7 +111,7 @@ class MutagenAudioTagEditor:
                 tmp_path.unlink(missing_ok=True)
 
     def write_tags(self, audio_bytes: bytes, filename: str, metadata: AudioMetadata) -> bytes:
-        """Записывает обновлённые теги в аудиофайл и возвращает обновлённые байты."""
+        """Записывает обновлённые теги и обложку в аудиофайл."""
         ext = Path(filename).suffix.lower()
         tmp_path: Path | None = None
         try:
@@ -97,6 +135,20 @@ class MutagenAudioTagEditor:
                 tags.add(id3_mod.TCON(encoding=3, text=metadata.genre))
                 if metadata.year is not None:
                     tags.add(id3_mod.TDRC(encoding=3, text=str(metadata.year)))
+
+                if metadata.cover_data is not None:
+                    mime = metadata.cover_mime or self._detect_image_mime(metadata.cover_data)
+                    tags.delall("APIC")
+                    tags.add(
+                        id3_mod.APIC(
+                            encoding=3,
+                            mime=mime,
+                            type=3,
+                            desc="Cover",
+                            data=metadata.cover_data,
+                        )
+                    )
+
                 if isinstance(audio, MP3):
                     audio_obj.save(v2_version=3)
                 else:
@@ -111,6 +163,17 @@ class MutagenAudioTagEditor:
                 tags["genre"] = metadata.genre
                 if metadata.year is not None:
                     tags["date"] = str(metadata.year)
+
+                if isinstance(audio, FLAC) and metadata.cover_data is not None:
+                    pic_cls: Any = Picture
+                    pic = pic_cls()
+                    pic.type = 3
+                    pic.mime = metadata.cover_mime or self._detect_image_mime(metadata.cover_data)
+                    pic.desc = "Front Cover"
+                    pic.data = metadata.cover_data
+                    audio_obj.clear_pictures()
+                    audio_obj.add_picture(pic)
+
                 audio_obj.save()
             else:
                 raise TaggingError(f"Запись тегов не поддерживается для формата '{ext}'.")
