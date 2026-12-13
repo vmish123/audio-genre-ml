@@ -1,0 +1,64 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from audio_genre_ml.config import Settings
+from audio_genre_ml.infrastructure.db import (
+    create_async_db_engine,
+    create_async_session_factory,
+)
+from audio_genre_ml.infrastructure.ml.classifier import HuggingFaceAudioClassifier
+from audio_genre_ml.logging_config import setup_logging
+from audio_genre_ml.ml_api.router import router
+from audio_genre_ml.services import GenreClassificationService
+
+
+def create_app(
+    classification_service: GenreClassificationService | None = None,
+    async_session_factory: async_sessionmaker[AsyncSession] | None = None,
+    settings: Settings | None = None,
+) -> FastAPI:
+    """Создаёт и настраивает экземпляр FastAPI."""
+    app_settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        logger = setup_logging("fastapi-ml-api")
+        engine: AsyncEngine | None = None
+
+        if classification_service is not None:
+            fastapi_app.state.classification_service = classification_service
+        else:
+            logger.info("Инициализация ML-классификатора '%s'...", app_settings.model_name)
+            classifier = HuggingFaceAudioClassifier(
+                model_name=app_settings.model_name,
+                logger=logger,
+            )
+            fastapi_app.state.classification_service = GenreClassificationService(
+                classifier=classifier,
+                logger=logger,
+            )
+
+        if async_session_factory is not None:
+            fastapi_app.state.async_session_factory = async_session_factory
+        elif app_settings.async_database_url.strip():
+            engine = create_async_db_engine(app_settings.require_async_database_url())
+            fastapi_app.state.async_session_factory = create_async_session_factory(engine)
+        else:
+            fastapi_app.state.async_session_factory = None
+
+        yield
+
+        if engine is not None:
+            await engine.dispose()
+
+    app = FastAPI(
+        title="AudioGenre ML API",
+        version="1.0.0",
+        description="Сервис классификации музыкальных жанров.",
+        lifespan=lifespan,
+    )
+    app.include_router(router)
+    return app
