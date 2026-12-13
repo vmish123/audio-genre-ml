@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Результат: {{ record.predicted_genre }} - AudioGenre ML{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4">
+                <span class="badge bg-secondary mb-2">Результат классификации ML API</span>
+                <h2 class="h3 mb-1">
+                    Жанр: <span class="text-primary">{{ record.predicted_genre }}</span>
+                </h2>
+                <p class="text-muted small mb-3">
+                    Файл: <strong>{{ record.filename }}</strong> ({{ record.file_size_kb }} КБ) |
+                    Фрагмент: с {{ record.clip_offset_sec }} ({{ record.clip_duration_sec }} с)
+                </p>
+
+                {% if has_audio %}
+                <div class="mb-4">
+                    <audio
+                            controls
+                            class="w-100"
+                            src="{{ url_for('tracks.stream_track', record_id=record.id) }}"
+                    >
+                        Ваш браузер не поддерживает HTML5-аудио.
+                    </audio>
+                </div>
+                {% else %}
+                <div class="alert alert-warning small">
+                    Исходный файл для этой записи не найден на диске.
+                </div>
+                {% endif %}
+
+                <h3 class="h6 fw-semibold mb-3">Наиболее вероятные жанры</h3>
+                {% for genre, raw_score in record.top_scores.items() %}
+                {% set rel_pct = relative_scores.get(genre, 0) %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center small mb-1">
+              <span>
+                <strong>{{ genre }}</strong>
+              </span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold">{{ rel_pct }}%</span>
+                            {% if has_audio %}
+                            <button
+                                    type="button"
+                                    class="btn btn-outline-primary btn-sm py-0 px-2"
+                                    data-genre="{{ genre }}"
+                                    onclick="document.getElementById('genre').value = this.dataset.genre"
+                            >
+                                Выбрать
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div
+                                class="progress-bar {% if loop.first %}bg-primary{% else %}bg-info{% endif %}"
+                                role="progressbar"
+                                style="width: {{ rel_pct }}%"
+                        ></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4">
+                <h2 class="h4 mb-3">Редактор метаданных</h2>
+                <p class="text-muted small">
+                    Отредактируйте теги и обложку (<code>mutagen</code>).
+                </p>
+
+                <form
+                        method="post"
+                        action="{{ url_for('tracks.save_tags_and_download', record_id=record.id) }}"
+                        enctype="multipart/form-data"
+                >
+                    {{ form.hidden_tag() }}
+
+                    <div class="d-flex align-items-center gap-3 p-3 bg-light border rounded mb-3">
+                        {% if cover_data_uri %}
+                        <img
+                                id="coverPreview"
+                                src="{{ cover_data_uri }}"
+                                alt="Обложка трека"
+                                class="rounded border object-fit-cover"
+                                style="width: 110px; height: 110px; flex-shrink: 0;"
+                        >
+                        {% else %}
+                        <div
+                                id="coverPlaceholder"
+                                class="rounded border bg-white d-flex align-items-center justify-content-center text-muted small text-center"
+                                style="width: 110px; height: 110px; flex-shrink: 0;"
+                        >
+                            Нет обложки
+                        </div>
+                        <img
+                                id="coverPreview"
+                                src=""
+                                alt="Обложка трека"
+                                class="rounded border object-fit-cover d-none"
+                                style="width: 110px; height: 110px; flex-shrink: 0;"
+                        >
+                        {% endif %}
+
+                        <div class="flex-grow-1">
+                            {{ form.cover_file.label(class="form-label fw-semibold small mb-1") }}
+                            {{ form.cover_file(
+                            class="form-control form-control-sm",
+                            accept=".jpg,.jpeg,.png",
+                            onchange="if(this.files && this.files[0]){ var img=document.getElementById('coverPreview');
+                            img.src=URL.createObjectURL(this.files[0]); img.classList.remove('d-none'); var
+                            ph=document.getElementById('coverPlaceholder'); if(ph) ph.classList.add('d-none'); }"
+                            ) }}
+                            <div class="form-text small">
+                                Оставьте пустым, чтобы сохранить текущую обложку.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        {{ form.title.label(class="form-label") }}
+                        {{ form.title(class="form-control", placeholder="Название композиции") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.artist.label(class="form-label") }}
+                        {{ form.artist(class="form-control", placeholder="Исполнитель") }}
+                    </div>
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            {{ form.album.label(class="form-label") }}
+                            {{ form.album(class="form-control", placeholder="Альбом") }}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            {{ form.year.label(class="form-label") }}
+                            {{ form.year(class="form-control", placeholder="2026") }}
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        {{ form.genre.label(class="form-label fw-semibold") }}
+                        {{ form.genre(class="form-control", id="genre") }}
+                    </div>
+
+                    {% if has_audio %}
+                    {{ form.submit(class="btn btn-success btn-lg w-100") }}
+                    {% else %}
+                    <button type="button" class="btn btn-secondary btn-lg w-100" disabled>
+                        Файл недоступен для скачивания
+                    </button>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-4 d-flex gap-2">
+    <a href="{{ url_for('predict.index') }}" class="btn btn-outline-primary">
+        Новый трек
+    </a>
+    <a href="{{ url_for('tracks.history') }}" class="btn btn-outline-secondary">
+        К истории запросов
+    </a>
+</div>
+{% endblock %}

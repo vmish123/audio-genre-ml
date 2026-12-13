@@ -40,6 +40,7 @@ def test_mutagen_tag_editor_reads_and_writes_wav_tags() -> None:
 
     initial = editor.read_tags(raw_wav, "sample.wav")
     assert initial.title == ""
+    fake_png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
 
     new_meta = AudioMetadata(
         title="Sample Song",
@@ -47,6 +48,8 @@ def test_mutagen_tag_editor_reads_and_writes_wav_tags() -> None:
         album="Demo EP",
         year=2026,
         genre="Rock",
+        cover_data=fake_png,
+        cover_mime="image/png",
     )
     updated_bytes = editor.write_tags(raw_wav, "sample.wav", new_meta)
     reread = editor.read_tags(updated_bytes, "sample.wav")
@@ -56,3 +59,5 @@ def test_mutagen_tag_editor_reads_and_writes_wav_tags() -> None:
     assert reread.album == "Demo EP"
     assert reread.year == 2026
     assert reread.genre == "Rock"
+    assert reread.cover_data == fake_png
+    assert reread.cover_mime == "image/png"

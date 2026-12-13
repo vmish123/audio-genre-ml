@@ -1,9 +1,11 @@
+import base64
 import io
 import logging
 from pathlib import Path
 
 from flask import Blueprint, flash, redirect, render_template, send_file, url_for
 from flask.typing import ResponseReturnValue
+from werkzeug.datastructures import FileStorage
 
 from audio_genre_ml.domain import (
     AudioMetadata,
@@ -65,12 +67,19 @@ def track_detail(record_id: int) -> ResponseReturnValue:
     )
     has_audio = bool(record.file_key and services.file_storage.exists(record.file_key))
     relative_scores = _compute_relative_top_scores(record.top_scores)
+    cover_data_uri: str | None = None
+    if metadata.cover_data:
+        mime = metadata.cover_mime or "image/jpeg"
+        b64_cover = base64.b64encode(metadata.cover_data).decode("ascii")
+        cover_data_uri = f"data:{mime};base64,{b64_cover}"
+
     return render_template(
         "result.html",
         record=record,
         form=form,
         has_audio=has_audio,
         relative_scores=relative_scores,
+        cover_data_uri=cover_data_uri,
     )
 
 
@@ -105,6 +114,16 @@ def save_tags_and_download(record_id: int) -> ResponseReturnValue:
         return redirect(url_for("tracks.track_detail", record_id=record_id))
 
     services = get_web_services()
+    cover_bytes: bytes | None = None
+    cover_mime: str | None = None
+    uploaded_cover = form.cover_file.data
+    if isinstance(uploaded_cover, FileStorage) and uploaded_cover.filename:
+        raw_cover = uploaded_cover.read()
+        if raw_cover:
+            cover_bytes = raw_cover
+            cover_mime = "image/png" if raw_cover.startswith(b"\x89PNG") else "image/jpeg"
+
+    services = get_web_services()
     try:
         metadata = AudioMetadata(
             title=str(form.title.data or ""),
@@ -112,6 +131,8 @@ def save_tags_and_download(record_id: int) -> ResponseReturnValue:
             album=str(form.album.data or ""),
             year=form.year.data,
             genre=str(form.genre.data or ""),
+            cover_data=cover_bytes,
+            cover_mime=cover_mime,
         )
         export_name, updated_bytes = services.tagging_service.apply_tags_and_export(
             user_id=user_id,

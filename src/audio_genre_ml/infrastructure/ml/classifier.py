@@ -24,8 +24,13 @@ TOP_K_SCORES: int = 5
 class HuggingFaceAudioClassifier:
     """Реализация AudioClassifier поверх PyTorch и модели MIT/ast-finetuned-audioset."""
 
-    def __init__(self, model_name: str, logger: logging.Logger | None = None) -> None:
+    def __init__(
+        self, model_name: str, temperature: float = 0.5, logger: logging.Logger | None = None
+    ) -> None:
+        if temperature <= 0.0:
+            raise ValueError("Температура softmax должна быть больше 0.")
         self._model_name = model_name
+        self._temperature = temperature
         self._logger = logger or logging.getLogger(__name__)
         self._device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -97,7 +102,7 @@ class HuggingFaceAudioClassifier:
             outputs = self._model(**tensor_inputs)
             logits: torch.Tensor = outputs.logits[0]
             genre_logits = logits[self._active_indices]
-            probs = torch.softmax(genre_logits, dim=-1)
+            probs = torch.softmax(genre_logits / self._temperature, dim=-1)
 
         probs_list: list[float] = [float(val) for val in probs.detach().cpu().tolist()]
         scored = sorted(
@@ -132,7 +137,7 @@ class HuggingFaceAudioClassifier:
             feature_schema={
                 "filename": "string (имя файла с расширением .mp3/.wav/.flac/.ogg)",
                 "audio_base64": "string (аудиофайл в кодировке base64)",
-                "clip_offset_sec": "float (смещение начала фрагмента в сек, >= 0.0)",
-                "clip_duration_sec": "float (длительность фрагмента в сек, 1.0..10.0)",
+                "clip_offset_sec": "float (смещение начала фрагмента в сек)",
+                "clip_duration_sec": "float (длительность фрагмента в сек)",
             },
         )

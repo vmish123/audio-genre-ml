@@ -6,7 +6,13 @@ from flask import Blueprint, flash, redirect, render_template, send_file, sessio
 from flask.typing import ResponseReturnValue
 from werkzeug.datastructures import FileStorage
 
-from audio_genre_ml.domain import AudioClipInput, AudioNotFoundError, DomainError
+from audio_genre_ml.domain import (
+    AudioClipInput,
+    AudioNotFoundError,
+    DomainError,
+    ModelInfo,
+    PredictionServiceError,
+)
 from audio_genre_ml.web.dependencies import (
     MIME_BY_EXT,
     get_current_user_id,
@@ -25,13 +31,14 @@ def index() -> ResponseReturnValue:
     """Главная страница."""
     user_id = get_current_user_id()
     assert user_id is not None
+    ml_online = get_web_services().history_service.check_ml_health()
 
     form = UploadAudioForm()
     if form.validate_on_submit():
         uploaded = form.audio_file.data
         if not isinstance(uploaded, FileStorage) or not uploaded.filename:
             flash("Не удалось прочитать файл.", "danger")
-            return render_template("upload.html", form=form)
+            return render_template("upload.html", form=form, ml_online=ml_online)
 
         audio_bytes = uploaded.read()
         filename = Path(uploaded.filename).name
@@ -39,7 +46,7 @@ def index() -> ResponseReturnValue:
             AudioClipInput(filename=filename, audio_bytes=audio_bytes)
         except DomainError as exc:
             flash(str(exc), "danger")
-            return render_template("upload.html", form=form)
+            return render_template("upload.html", form=form, ml_online=ml_online)
 
         services = get_web_services()
         old_draft = session.get("draft_file_key")
@@ -52,7 +59,7 @@ def index() -> ResponseReturnValue:
         logger.info("Файл '%s' загружен в черновик (user_id=%s).", filename, user_id)
         return redirect(url_for("predict.workspace"))
 
-    return render_template("upload.html", form=form)
+    return render_template("upload.html", form=form, ml_online=ml_online)
 
 
 @predict_bp.route("/workspace", methods=["GET"])
@@ -150,3 +157,23 @@ def predict() -> ResponseReturnValue:
 
     flash(f"Жанр определён: {record.predicted_genre}.", "success")
     return redirect(url_for("tracks.track_detail", record_id=record.id))
+
+
+@predict_bp.route("/model", methods=["GET"])
+@login_required
+def model_info() -> ResponseReturnValue:
+    """Страница статуса ML API и информации о модели."""
+    services = get_web_services()
+    is_healthy = services.history_service.check_ml_health()
+    info: ModelInfo | None = None
+    try:
+        info = services.history_service.get_model_info()
+    except PredictionServiceError as exc:
+        logger.error("Не удалось получить информацию о модели из ML API: %s", exc)
+        flash(str(exc), "warning")
+
+    return render_template(
+        "model_info.html",
+        is_healthy=is_healthy,
+        model_info=info,
+    )

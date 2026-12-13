@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}О модели - AudioGenre ML{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Информация о ML-сервисе и модели</h1>
+    <span class="badge fs-6 {% if is_healthy %}bg-success{% else %}bg-danger{% endif %}">
+    {% if is_healthy %}Онлайн{% else %}Недоступен{% endif %}
+  </span>
+</div>
+
+{% if model_info %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Параметры модели</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-5 text-muted">Модель</dt>
+                    <dd class="col-sm-7"><code>{{ model_info.model_name }}</code></dd>
+
+                    <dt class="col-sm-5 text-muted">Версия API модели</dt>
+                    <dd class="col-sm-7">{{ model_info.version }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Задача</dt>
+                    <dd class="col-sm-7">{{ model_info.task }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Частота дискретизации</dt>
+                    <dd class="col-sm-7">{{ model_info.target_sample_rate }} Гц</dd>
+
+                    <dt class="col-sm-5 text-muted">Количество жанров</dt>
+                    <dd class="col-sm-7">{{ model_info.classes|length }}</dd>
+                </dl>
+
+                <hr>
+                <h3 class="h6 fw-semibold mb-2">Схема входных признаков</h3>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Поле JSON</th>
+                            <th>Тип / описание</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for field_name, field_desc in model_info.feature_schema.items() %}
+                        <tr>
+                            <td><code>{{ field_name }}</code></td>
+                            <td class="small">{{ field_desc }}</td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Поддерживаемые жанры</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for genre in model_info.classes %}
+                    <span class="badge bg-light text-dark border">{{ genre }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-warning">
+    Сервис FastAPI сейчас не отвечает.
+</div>
+{% endif %}
+
+<div class="mt-4">
+    <a href="{{ url_for('predict.index') }}" class="btn btn-outline-primary">
+        Назад к загрузке трека
+    </a>
+</div>
+{% endblock %}

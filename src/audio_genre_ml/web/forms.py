@@ -87,4 +87,14 @@ class EditTagsForm(FlaskForm):
         ],
     )
     genre = StringField("Жанр", validators=[Optional(), Length(max=100)])
+    cover_file = FileField(
+        "Новая обложка",
+        validators=[
+            Optional(),
+            FileAllowed(
+                ["jpg", "jpeg", "png"],
+                message="Для обложки допустимы только JPG и PNG.",
+            ),
+        ],
+    )
     submit = SubmitField("Скачать файл")
