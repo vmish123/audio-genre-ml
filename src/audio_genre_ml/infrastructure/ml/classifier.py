@@ -52,12 +52,7 @@ class HuggingFaceAudioClassifier:
             self._active_labels = full_id2label
 
         self._active_indices: list[int] = sorted(self._active_labels)
-        self._logger.info(
-            "Модель '%s' загружена.",
-            self._model_name,
-            len(self._active_indices),
-            self._target_sample_rate,
-        )
+        self._logger.info("Модель '%s' загружена.", self._model_name)
 
     def _decode_audio(self, clip: AudioClipInput) -> NDArray[np.float32]:
         """Декодирует выбранный фрагмент аудио в моно-сигнал с целевой частотой."""
