@@ -12,8 +12,10 @@ from audio_genre_ml.config import Settings
 from audio_genre_ml.domain import GenrePrediction
 from audio_genre_ml.infrastructure.audio.file_storage import LocalAudioFileStorage
 from audio_genre_ml.infrastructure.audio.tag_editor import MutagenAudioTagEditor
+from audio_genre_ml.infrastructure.logs import FileLogReader
 from audio_genre_ml.infrastructure.security import BcryptPasswordHasher
 from audio_genre_ml.services import (
+    AdminLogService,
     AudioTaggingService,
     AuthService,
     PredictionHistoryService,
@@ -56,10 +58,11 @@ def _build_test_app(tmp_path: Path, enable_csrf: bool = False) -> Flask:
         tagging_service=AudioTaggingService(tag_editor, file_storage, pred_repo),
         file_storage=file_storage,
         tag_editor=tag_editor,
+        admin_log_service=AdminLogService(FileLogReader(tmp_path), user_repo),
     )
     return create_web_app(
         services=services,
-        settings=Settings(flask_secret_key="test-secret-key"),
+        settings=Settings(flask_secret_key="test-secret-key", logs_dir=""),
         enable_csrf=enable_csrf,
     )
 
@@ -190,3 +193,44 @@ def test_csrf_protection_blocks_post_without_token(tmp_path: Path) -> None:
     with app.test_client() as client:
         resp = client.post("/login", data={"username": "user", "password": "secret123"})
         assert resp.status_code == 400
+
+
+def test_admin_logs_route_requires_admin_role(tmp_path: Path) -> None:
+    logs_dir = tmp_path / "logs"
+    logs_dir.mkdir()
+    (logs_dir / "flask-web-app.log").write_text(
+        "2026-12-13 12:00:00 | ERROR: [flask-web-app]  test - Тестовая ошибка\n",
+        encoding="utf-8",
+    )
+
+    user_repo = FakeUserRepository()
+    pred_repo = FakePredictionRepository()
+    hasher = BcryptPasswordHasher(rounds=4)
+    file_storage = LocalAudioFileStorage(tmp_path)
+    tag_editor = MutagenAudioTagEditor()
+    services = WebServices(
+        auth_service=AuthService(user_repo, hasher),
+        history_service=PredictionHistoryService(FakeMLApiClient(), pred_repo, file_storage),
+        tagging_service=AudioTaggingService(tag_editor, file_storage, pred_repo),
+        admin_log_service=AdminLogService(FileLogReader(logs_dir), user_repo),
+        file_storage=file_storage,
+        tag_editor=tag_editor,
+    )
+    app = create_web_app(
+        services=services,
+        settings=Settings(flask_secret_key="test-secret-key", logs_dir=""),
+        enable_csrf=False,
+    )
+
+    with app.test_client() as client:
+        client.post(
+            "/register",
+            data={"username": "user1", "password": "secret123", "confirm_password": "secret123"},
+        )
+        client.post("/login", data={"username": "user1", "password": "secret123"})
+        assert client.get("/admin/logs").status_code == 403
+
+        user_repo.set_admin("user1", True)
+        resp = client.get("/admin/logs")
+        assert resp.status_code == 200
+        assert "Тестовая ошибка" in resp.get_data(as_text=True)

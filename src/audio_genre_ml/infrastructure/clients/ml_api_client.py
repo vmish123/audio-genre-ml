@@ -13,7 +13,7 @@ from audio_genre_ml.domain import (
 class HttpxMLApiClient:
     """Реализация MLApiClient для обращения Flask к FastAPI."""
 
-    def __init__(self, base_url: str, timeout_sec: float = 30.0) -> None:
+    def __init__(self, base_url: str, timeout_sec: float = 60.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout_sec = timeout_sec
 

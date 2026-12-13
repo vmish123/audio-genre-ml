@@ -14,9 +14,11 @@ from audio_genre_ml.infrastructure.db import (
     create_sync_engine,
     create_sync_session_factory,
 )
+from audio_genre_ml.infrastructure.logs import FileLogReader
 from audio_genre_ml.infrastructure.security import BcryptPasswordHasher
 from audio_genre_ml.logging_config import setup_logging
 from audio_genre_ml.services import (
+    AdminLogService,
     AudioTaggingService,
     AuthService,
     PredictionHistoryService,
@@ -32,7 +34,7 @@ def create_web_app(
 ) -> Flask:
     """Создаёт и настраивает Flask-приложение."""
     app_settings = settings or Settings()
-    logger = setup_logging("flask-web-app")
+    logger = setup_logging("flask-web-app", log_dir=app_settings.logs_dir or None)
 
     template_dir = Path(__file__).parent / "templates"
     app = Flask(__name__, template_folder=str(template_dir))
@@ -63,6 +65,9 @@ def create_web_app(
             tagging_service=AudioTaggingService(tag_editor, file_storage, pred_repo, logger=logger),
             file_storage=file_storage,
             tag_editor=tag_editor,
+            admin_log_service=AdminLogService(
+                FileLogReader(app_settings.logs_dir), user_repo, logger=logger
+            ),
         )
 
     @app.errorhandler(413)

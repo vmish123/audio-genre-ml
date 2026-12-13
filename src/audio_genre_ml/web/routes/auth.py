@@ -50,6 +50,7 @@ def login() -> ResponseReturnValue:
             session.clear()
             session["user_id"] = user.id
             session["username"] = user.username
+            session["is_admin"] = user.is_admin
             flash(f"Добро пожаловать, {user.username}.", "success")
             return redirect(url_for("predict.index"))
         except DomainError as exc:

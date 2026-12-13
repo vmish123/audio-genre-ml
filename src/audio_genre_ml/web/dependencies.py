@@ -8,6 +8,7 @@ from flask.typing import ResponseReturnValue
 
 from audio_genre_ml.domain import AudioFileStorage, AudioTagEditor
 from audio_genre_ml.services import (
+    AdminLogService,
     AudioTaggingService,
     AuthService,
     PredictionHistoryService,
@@ -32,6 +33,7 @@ class WebServices:
     tagging_service: AudioTaggingService
     file_storage: AudioFileStorage
     tag_editor: AudioTagEditor
+    admin_log_service: AdminLogService
 
 
 def get_web_services() -> WebServices:
@@ -56,6 +58,24 @@ def login_required[**P](func: Callable[P, ResponseReturnValue]) -> Callable[P, R
         if get_current_user_id() is None:
             flash("Для доступа к этой странице необходимо войти в систему.", "warning")
             return redirect(url_for("auth.login"))
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+def admin_required[**P](func: Callable[P, ResponseReturnValue]) -> Callable[P, ResponseReturnValue]:
+    """Декоратор защиты маршрутов, доступных только администратору."""
+
+    @wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> ResponseReturnValue:
+        user_id = get_current_user_id()
+        if user_id is None:
+            flash("Пожалуйста, войдите в систему.", "warning")
+            return redirect(url_for("auth.login"))
+        user = get_web_services().auth_service.get_user_by_id(user_id)
+        if user is None or not user.is_admin:
+            flash("Доступ разрешён только администраторам.", "danger")
+            return ("Доступ запрещён", 403)
         return func(*args, **kwargs)
 
     return wrapper
