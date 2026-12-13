@@ -137,6 +137,7 @@ class AudioMetadata:
     album: str = ""
     year: int | None = None
     genre: str = ""
+    duration_sec: float = 0.0
 
     def __post_init__(self) -> None:
         self.title = self.title.strip()

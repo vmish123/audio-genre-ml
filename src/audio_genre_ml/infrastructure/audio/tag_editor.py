@@ -38,6 +38,9 @@ class MutagenAudioTagEditor:
                 return AudioMetadata()
 
             tags: Any = audio.tags
+            audio_info: Any = getattr(audio, "info", None)
+            duration_sec = round(float(getattr(audio_info, "length", 0.0)), 1)
+
             if isinstance(audio, (MP3, WAVE)):
                 title = str(tags["TIT2"].text[0]) if "TIT2" in tags else ""
                 artist = str(tags["TPE1"].text[0]) if "TPE1" in tags else ""
@@ -54,6 +57,7 @@ class MutagenAudioTagEditor:
                     album=album,
                     year=self._extract_year(raw_year),
                     genre=genre,
+                    duration_sec=duration_sec,
                 )
 
             if isinstance(audio, (FLAC, OggVorbis)):
@@ -63,6 +67,7 @@ class MutagenAudioTagEditor:
                     album=str(tags.get("album", [""])[0]),
                     year=self._extract_year(str(tags.get("date", [""])[0])),
                     genre=str(tags.get("genre", [""])[0]),
+                    duration_sec=duration_sec,
                 )
 
             return AudioMetadata()
