@@ -201,7 +201,7 @@ dependencies = [
 db = [
     { name = "alembic" },
     { name = "psycopg2-binary" },
-    { name = "sqlalchemy" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
 ]
 dev = [
     { name = "commitizen" },
@@ -230,7 +230,7 @@ web = [
     { name = "httpx" },
     { name = "mutagen" },
     { name = "psycopg2-binary" },
-    { name = "sqlalchemy" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "werkzeug" },
 ]
 
@@ -244,7 +244,7 @@ requires-dist = [
 db = [
     { name = "alembic", specifier = ">=1.20.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.9" },
-    { name = "sqlalchemy", specifier = ">=2.1.0" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.0" },
 ]
 dev = [
     { name = "commitizen", specifier = ">=4.20.0" },
@@ -273,7 +273,7 @@ web = [
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "mutagen", specifier = ">=1.48.1" },
     { name = "psycopg2-binary", specifier = ">=2.9.9" },
-    { name = "sqlalchemy", specifier = ">=2.1.0" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.0" },
     { name = "werkzeug", specifier = ">=3.1.9" },
 ]
 
