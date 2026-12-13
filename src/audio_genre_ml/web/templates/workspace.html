@@ -72,7 +72,7 @@
                                 Длительность фрагмента (сек)
                             </label>
                             <output id="durationOut" class="badge bg-secondary fs-6">
-                                {{ (form.clip_duration_sec.data or 10)|int }} сек
+                                {{ (form.clip_duration_sec.data or 30)|int }} сек
                             </output>
                         </div>
                         <input
@@ -81,9 +81,9 @@
                                 id="clip_duration_sec"
                                 name="clip_duration_sec"
                                 min="1"
-                                max="10"
+                                max="30"
                                 step="1"
-                                value="{{ (form.clip_duration_sec.data or 10)|int }}"
+                                value="{{ (form.clip_duration_sec.data or 30)|int }}"
                                 oninput="document.getElementById('durationOut').value = this.value + ' сек'"
                         >
                     </div>

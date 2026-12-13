@@ -19,6 +19,29 @@ from audio_genre_ml.infrastructure.ml.genres import AUDIOSET_GENRE_LABELS
 
 DEFAULT_MODEL_VERSION: str = "1.0.0"
 TOP_K_SCORES: int = 5
+WINDOW_DURATION_SEC: float = 10.0
+
+
+def split_audio_windows(
+    waveform: NDArray[np.float32],
+    window_samples: int,
+) -> list[NDArray[np.float32]]:
+    """Разбивает аудиосигнал на окна фиксированной длины)."""
+    total = int(waveform.size)
+    if total <= window_samples:
+        return [waveform]
+
+    min_tail_samples = max(1, window_samples // 10)
+    chunks: list[NDArray[np.float32]] = []
+    for start in range(0, total, window_samples):
+        end = start + window_samples
+        if end <= total:
+            chunks.append(waveform[start:end])
+        elif (total - start) >= min_tail_samples:
+            # Выравнивание последнего окна по концу фрагмента, чтобы избежать дополнения тишиной
+            chunks.append(waveform[total - window_samples : total])
+            break
+    return chunks
 
 
 class HuggingFaceAudioClassifier:
@@ -45,6 +68,8 @@ class HuggingFaceAudioClassifier:
         self._model.eval()
 
         self._target_sample_rate = int(getattr(self._feature_extractor, "sampling_rate", 16000))
+        self._window_samples = int(WINDOW_DURATION_SEC * self._target_sample_rate)
+
         raw_id2label: dict[Any, Any] = getattr(self._model.config, "id2label", {})
         full_id2label: dict[int, str] = {int(k): str(v) for k, v in raw_id2label.items()}
 
@@ -86,11 +111,12 @@ class HuggingFaceAudioClassifier:
         return waveform
 
     def predict(self, clip: AudioClipInput) -> GenrePrediction:
-        """Выполняет инференс PyTorch-модели с фильтрацией по музыкальным жанрам."""
+        """Выполняет батчевый инференс по окнам (до 30 сек) с фильтрацией по жанрам."""
         waveform = self._decode_audio(clip)
+        windows = split_audio_windows(waveform, window_samples=self._window_samples)
 
         raw_inputs: dict[str, torch.Tensor] = self._feature_extractor(
-            waveform,
+            windows,
             sampling_rate=self._target_sample_rate,
             return_tensors="pt",
         )
@@ -100,7 +126,7 @@ class HuggingFaceAudioClassifier:
 
         with torch.no_grad():
             outputs = self._model(**tensor_inputs)
-            logits: torch.Tensor = outputs.logits[0]
+            logits: torch.Tensor = outputs.logits.mean(dim=0)
             genre_logits = logits[self._active_indices]
             probs = torch.softmax(genre_logits / self._temperature, dim=-1)
 

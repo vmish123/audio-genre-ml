@@ -9,7 +9,7 @@ from audio_genre_ml.domain.exceptions import (
 )
 
 ALLOWED_AUDIO_EXTENSIONS: frozenset[str] = frozenset({".mp3", ".wav", ".flac", ".ogg"})
-MAX_AUDIO_SIZE_BYTES: int = 20 * 1024 * 1024  # 20 МБ
+MAX_AUDIO_SIZE_BYTES: int = 50 * 1024 * 1024  # 50 МБ
 MIN_CLIP_DURATION_SEC: float = 1.0
 MAX_CLIP_DURATION_SEC: float = 30.0
 MIN_USERNAME_LEN: int = 3

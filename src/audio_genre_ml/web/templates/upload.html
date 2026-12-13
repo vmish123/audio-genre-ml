@@ -28,7 +28,7 @@
                         {{ form.audio_file(class="form-control", accept=".mp3,.wav,.flac,.ogg") }}
                         <div class="form-text">
                             Поддерживаются форматы: <code>.mp3</code>, <code>.wav</code>,
-                            <code>.flac</code>, <code>.ogg</code> (до 20 МБ).
+                            <code>.flac</code>, <code>.ogg</code> (до 50 МБ).
                         </div>
                         {% for error in form.audio_file.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
