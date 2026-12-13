@@ -7,7 +7,6 @@ from flask.typing import ResponseReturnValue
 from werkzeug.datastructures import FileStorage
 
 from audio_genre_ml.domain import (
-    AudioClipInput,
     AudioNotFoundError,
     DomainError,
     ModelInfo,
@@ -15,9 +14,9 @@ from audio_genre_ml.domain import (
 )
 from audio_genre_ml.web.dependencies import (
     MIME_BY_EXT,
-    get_current_user_id,
     get_web_services,
     login_required,
+    require_current_user_id,
 )
 from audio_genre_ml.web.forms import PredictSegmentForm, UploadAudioForm
 
@@ -29,9 +28,9 @@ predict_bp = Blueprint("predict", __name__)
 @login_required
 def index() -> ResponseReturnValue:
     """Главная страница."""
-    user_id = get_current_user_id()
-    assert user_id is not None
-    ml_online = get_web_services().history_service.check_ml_health()
+    user_id = require_current_user_id()
+    services = get_web_services()
+    ml_online = services.history_service.check_ml_health()
 
     form = UploadAudioForm()
     if form.validate_on_submit():
@@ -42,21 +41,20 @@ def index() -> ResponseReturnValue:
 
         audio_bytes = uploaded.read()
         filename = Path(uploaded.filename).name
+        old_draft = session.get("draft_file_key")
         try:
-            AudioClipInput(filename=filename, audio_bytes=audio_bytes)
+            draft_key = services.tagging_service.save_draft(
+                user_id=user_id,
+                filename=filename,
+                audio_bytes=audio_bytes,
+                previous_draft_key=old_draft if isinstance(old_draft, str) else None,
+            )
         except DomainError as exc:
             flash(str(exc), "danger")
             return render_template("upload.html", form=form, ml_online=ml_online)
 
-        services = get_web_services()
-        old_draft = session.get("draft_file_key")
-        if isinstance(old_draft, str):
-            services.file_storage.delete(old_draft)
-
-        draft_key = services.file_storage.save(user_id, filename, audio_bytes)
         session["draft_file_key"] = draft_key
         session["draft_filename"] = filename
-        logger.info("Файл '%s' загружен в черновик (user_id=%s).", filename, user_id)
         return redirect(url_for("predict.workspace"))
 
     return render_template("upload.html", form=form, ml_online=ml_online)
@@ -74,8 +72,7 @@ def workspace() -> ResponseReturnValue:
 
     services = get_web_services()
     try:
-        audio_bytes = services.file_storage.load(draft_key)
-        metadata = services.tag_editor.read_tags(audio_bytes, draft_filename)
+        metadata = services.tagging_service.get_draft_for_workspace(draft_key, draft_filename)
     except DomainError as exc:
         logger.error("Ошибка загрузки черновика '%s': %s", draft_key, exc)
         session.pop("draft_file_key", None)
@@ -101,7 +98,7 @@ def workspace() -> ResponseReturnValue:
 @predict_bp.route("/workspace/audio", methods=["GET"])
 @login_required
 def stream_draft() -> ResponseReturnValue:
-    """Стриминг загруженного черновика в плеер."""
+    """Стриминг загруженного черновика в HTML-плеер."""
     draft_key = session.get("draft_file_key")
     draft_filename = session.get("draft_filename")
     if not isinstance(draft_key, str) or not isinstance(draft_filename, str):
@@ -109,7 +106,7 @@ def stream_draft() -> ResponseReturnValue:
 
     services = get_web_services()
     try:
-        audio_bytes = services.file_storage.load(draft_key)
+        audio_bytes = services.tagging_service.get_draft_bytes(draft_key)
     except AudioNotFoundError:
         return ("Файл не найден", 404)
 
@@ -122,8 +119,7 @@ def stream_draft() -> ResponseReturnValue:
 @login_required
 def predict() -> ResponseReturnValue:
     """Отправка выбранного фрагмента в ML API и сохранение результата."""
-    user_id = get_current_user_id()
-    assert user_id is not None
+    user_id = require_current_user_id()
 
     draft_key = session.get("draft_file_key")
     draft_filename = session.get("draft_filename")
@@ -138,20 +134,23 @@ def predict() -> ResponseReturnValue:
 
     services = get_web_services()
     try:
-        audio_bytes = services.file_storage.load(draft_key)
-        clip = AudioClipInput(
+        record = services.history_service.predict_from_draft(
+            user_id=user_id,
+            draft_key=draft_key,
             filename=draft_filename,
-            audio_bytes=audio_bytes,
             clip_offset_sec=float(form.clip_offset_sec.data or 0.0),
             clip_duration_sec=float(form.clip_duration_sec.data or 10.0),
         )
-        record = services.history_service.predict_and_save(user_id=user_id, clip=clip)
+    except AudioNotFoundError:
+        session.pop("draft_file_key", None)
+        session.pop("draft_filename", None)
+        flash("Черновик файла недоступен. Загрузите файл заново.", "warning")
+        return redirect(url_for("predict.index"))
     except DomainError as exc:
         logger.error("Ошибка классификации для user_id=%s: %s", user_id, exc)
         flash(str(exc), "danger")
         return redirect(url_for("predict.workspace"))
 
-    services.file_storage.delete(draft_key)
     session.pop("draft_file_key", None)
     session.pop("draft_filename", None)
 

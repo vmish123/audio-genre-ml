@@ -6,7 +6,6 @@ from typing import ParamSpec
 from flask import current_app, flash, redirect, session, url_for
 from flask.typing import ResponseReturnValue
 
-from audio_genre_ml.domain import AudioFileStorage, AudioTagEditor
 from audio_genre_ml.services import (
     AdminLogService,
     AudioTaggingService,
@@ -26,13 +25,11 @@ MIME_BY_EXT: dict[str, str] = {
 
 @dataclass(slots=True)
 class WebServices:
-    """Контейнер зависимостей, внедряемых во Flask-приложение."""
+    """Контейнер сервисов, внедряемых во Flask-приложение."""
 
     auth_service: AuthService
     history_service: PredictionHistoryService
     tagging_service: AudioTaggingService
-    file_storage: AudioFileStorage
-    tag_editor: AudioTagEditor
     admin_log_service: AdminLogService
 
 
@@ -48,6 +45,14 @@ def get_current_user_id() -> int | None:
     """Возвращает ID авторизованного пользователя из сессии или None."""
     raw = session.get("user_id")
     return raw if isinstance(raw, int) else None
+
+
+def require_current_user_id() -> int:
+    """Возвращает ID авторизованного пользователя или выбрасывает RuntimeError."""
+    user_id = get_current_user_id()
+    if user_id is None:
+        raise RuntimeError("Ожидался авторизованный пользователь в сессии.")
+    return user_id
 
 
 def login_required[**P](func: Callable[P, ResponseReturnValue]) -> Callable[P, ResponseReturnValue]:

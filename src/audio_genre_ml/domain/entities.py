@@ -129,6 +129,26 @@ class PredictionRecord:
     created_at: datetime
     file_key: str | None = None
 
+    @property
+    def relative_top_scores(self) -> dict[str, float]:
+        """Возвращает относительные доли среди предсказанных жанров."""
+        total = sum(self.top_scores.values())
+        if total <= 0:
+            return {genre: 0.0 for genre in self.top_scores}
+        return {
+            genre: round((score / total) * 100.0, 1) for genre, score in self.top_scores.items()
+        }
+
+    @property
+    def relative_confidence(self) -> float:
+        """Возвращает относительную уверенность лидирующего жанра."""
+        rel_scores = self.relative_top_scores
+        if self.predicted_genre in rel_scores:
+            return rel_scores[self.predicted_genre]
+        if rel_scores:
+            return max(rel_scores.values())
+        return round(self.confidence * 100.0, 1)
+
 
 @dataclass(slots=True)
 class AudioMetadata:
@@ -164,3 +184,21 @@ class LogEntry:
     service: str
     level: str
     raw_line: str
+
+
+@dataclass(frozen=True, slots=True)
+class HistoryStats:
+    """Сводная статистика истории классификаций пользователя."""
+
+    total: int
+    top_genre: str
+    avg_confidence: float
+
+
+@dataclass(frozen=True, slots=True)
+class TrackEditingContext:
+    """Контекст трека для отображения результата и редактирования метаданных."""
+
+    record: PredictionRecord
+    metadata: AudioMetadata
+    has_audio: bool

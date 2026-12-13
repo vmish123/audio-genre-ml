@@ -56,8 +56,6 @@ def _build_test_app(tmp_path: Path, enable_csrf: bool = False) -> Flask:
         auth_service=AuthService(user_repo, hasher),
         history_service=PredictionHistoryService(ml_client, pred_repo, file_storage),
         tagging_service=AudioTaggingService(tag_editor, file_storage, pred_repo),
-        file_storage=file_storage,
-        tag_editor=tag_editor,
         admin_log_service=AdminLogService(FileLogReader(tmp_path), user_repo),
     )
     return create_web_app(
@@ -213,8 +211,6 @@ def test_admin_logs_route_requires_admin_role(tmp_path: Path) -> None:
         history_service=PredictionHistoryService(FakeMLApiClient(), pred_repo, file_storage),
         tagging_service=AudioTaggingService(tag_editor, file_storage, pred_repo),
         admin_log_service=AdminLogService(FileLogReader(logs_dir), user_repo),
-        file_storage=file_storage,
-        tag_editor=tag_editor,
     )
     app = create_web_app(
         services=services,

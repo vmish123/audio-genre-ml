@@ -85,3 +85,9 @@ class LogReader(Protocol):
     def read_logs(
         self, service: str | None = None, level: str | None = None, limit: int = 200
     ) -> list[LogEntry]: ...
+
+
+class AsyncDatabaseHealthChecker(Protocol):
+    """Абстракция асинхронной проверки доступности базы данных."""
+
+    async def is_healthy(self) -> bool: ...

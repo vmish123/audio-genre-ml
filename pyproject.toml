@@ -1,6 +1,6 @@
 [project]
 name = "audio-genre-ml"
-version = "0.1.0"
+version = "1.0.0"
 description = "ML-сервис классификации музыкальных жанров"
 readme = "README.md"
 authors = [

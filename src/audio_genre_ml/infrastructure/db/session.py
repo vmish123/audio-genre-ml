@@ -1,4 +1,4 @@
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -28,3 +28,19 @@ def create_async_session_factory(
 ) -> async_sessionmaker[AsyncSession]:
     """Создаёт фабрику асинхронных сессий SQLAlchemy."""
     return async_sessionmaker(bind=engine, expire_on_commit=False)
+
+
+class SqlAlchemyAsyncHealthChecker:
+    """Реализация AsyncDatabaseHealthChecker поверх async SQLAlchemy."""
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def is_healthy(self) -> bool:
+        """Проверяет соединение с PostgreSQL запросом SELECT 1."""
+        try:
+            async with self._session_factory() as session:
+                await session.execute(text("SELECT 1"))
+            return True
+        except Exception:
+            return False

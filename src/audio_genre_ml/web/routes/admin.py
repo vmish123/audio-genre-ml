@@ -4,8 +4,8 @@ from flask.typing import ResponseReturnValue
 from audio_genre_ml.domain import PermissionDeniedError
 from audio_genre_ml.web.dependencies import (
     admin_required,
-    get_current_user_id,
     get_web_services,
+    require_current_user_id,
 )
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -15,8 +15,7 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 @admin_required
 def logs() -> ResponseReturnValue:
     """Страница просмотра логов сервисов Flask и FastAPI для администратора."""
-    user_id = get_current_user_id()
-    assert user_id is not None
+    user_id = require_current_user_id()
 
     service_filter = request.args.get("service", "").strip().lower()
     level_filter = request.args.get("level", "").strip().upper()

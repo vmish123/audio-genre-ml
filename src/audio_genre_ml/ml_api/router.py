@@ -5,8 +5,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from audio_genre_ml.domain import (
     AudioClipInput,
@@ -54,18 +52,10 @@ async def health_check(request: Request) -> HealthResponse:
         )
 
     db_status = "not_configured"
-    session_factory: async_sessionmaker[AsyncSession] | None = getattr(
-        request.app.state, "async_session_factory", None
-    )
-    if session_factory is not None:
-        try:
-            async with session_factory() as session:
-                await session.execute(text("SELECT 1"))
-            db_status = "ok"
-        except Exception as exc:
-            logger.error("Ошибка проверки соединения с PostgreSQL: %s", exc)
-            db_status = "unavailable"
-
+    db_checker = getattr(request.app.state, "db_health_checker", None)
+    if db_checker is not None:
+        is_db_ok = await db_checker.is_healthy()
+        db_status = "ok" if is_db_ok else "unavailable"
     return HealthResponse(
         status="ok" if db_status in {"ok", "not_configured"} else "degraded",
         model_loaded=model_loaded,

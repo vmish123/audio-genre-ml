@@ -63,8 +63,6 @@ def create_web_app(
                 ml_client, pred_repo, file_storage, logger=logger
             ),
             tagging_service=AudioTaggingService(tag_editor, file_storage, pred_repo, logger=logger),
-            file_storage=file_storage,
-            tag_editor=tag_editor,
             admin_log_service=AdminLogService(
                 FileLogReader(app_settings.logs_dir), user_repo, logger=logger
             ),

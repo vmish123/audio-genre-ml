@@ -2,10 +2,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from audio_genre_ml.config import Settings
+from audio_genre_ml.domain import AsyncDatabaseHealthChecker
 from audio_genre_ml.infrastructure.db import (
+    SqlAlchemyAsyncHealthChecker,
     create_async_db_engine,
     create_async_session_factory,
 )
@@ -17,7 +19,7 @@ from audio_genre_ml.services import GenreClassificationService
 
 def create_app(
     classification_service: GenreClassificationService | None = None,
-    async_session_factory: async_sessionmaker[AsyncSession] | None = None,
+    db_health_checker: AsyncDatabaseHealthChecker | None = None,
     settings: Settings | None = None,
 ) -> FastAPI:
     """Создаёт и настраивает экземпляр FastAPI."""
@@ -41,13 +43,14 @@ def create_app(
                 logger=logger,
             )
 
-        if async_session_factory is not None:
-            fastapi_app.state.async_session_factory = async_session_factory
+        if db_health_checker is not None:
+            fastapi_app.state.db_health_checker = db_health_checker
         elif app_settings.async_database_url.strip():
             engine = create_async_db_engine(app_settings.require_async_database_url())
-            fastapi_app.state.async_session_factory = create_async_session_factory(engine)
+            session_factory = create_async_session_factory(engine)
+            fastapi_app.state.db_health_checker = SqlAlchemyAsyncHealthChecker(session_factory)
         else:
-            fastapi_app.state.async_session_factory = None
+            fastapi_app.state.db_health_checker = None
 
         yield
 
