@@ -1,6 +1,9 @@
+import re
 from pathlib import Path
 
 from audio_genre_ml.domain import LogEntry
+
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[mK]")
 
 LOG_FILES_BY_SERVICE: dict[str, str] = {
     "flask": "flask-web-app.log",
@@ -44,13 +47,16 @@ class FileLogReader:
             if not path.is_file():
                 continue
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-            for line in lines:
-                if not line.strip():
+            for raw_line in lines:
+                clean_line = ANSI_ESCAPE_RE.sub("", raw_line).strip()
+                if not clean_line:
                     continue
-                detected_level = self._detect_level(line)
+                detected_level = self._detect_level(clean_line)
                 if target_level and detected_level != target_level:
                     continue
-                entries.append(LogEntry(service=svc_name, level=detected_level, raw_line=line))
+                entries.append(
+                    LogEntry(service=svc_name, level=detected_level, raw_line=clean_line)
+                )
 
         entries.sort(key=lambda item: item.raw_line[:19], reverse=True)
         return entries[:limit]
