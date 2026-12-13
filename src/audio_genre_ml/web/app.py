@@ -37,7 +37,7 @@ def create_web_app(
     template_dir = Path(__file__).parent / "templates"
     app = Flask(__name__, template_folder=str(template_dir))
     app.config["SECRET_KEY"] = app_settings.require_flask_secret_key()
-    app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 МБ
+    app.config["MAX_CONTENT_LENGTH"] = 60 * 1024 * 1024  # 60 МБ
     app.config["WTF_CSRF_ENABLED"] = enable_csrf
 
     CSRFProtect(app)
@@ -67,7 +67,7 @@ def create_web_app(
 
     @app.errorhandler(413)
     def request_entity_too_large(_err: object) -> ResponseReturnValue:
-        flash("Файл слишком большой (максимальный размер: 20 МБ).", "danger")
+        flash("Файл слишком большой (максимальный размер: 50 МБ).", "danger")
         return redirect(url_for("predict.index"))
 
     register_blueprints(app)
