@@ -32,3 +32,7 @@ class AudioNotFoundError(DomainError):
 
 class TaggingError(DomainError):
     """Ошибка при чтении или записи метаданных аудиофайла."""
+
+
+class PermissionDeniedError(DomainError):
+    """Недостаточно прав для выполнения операции."""

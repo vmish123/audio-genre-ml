@@ -19,6 +19,7 @@ class SqlAlchemyUserRepository:
             username=model.username,
             hashed_password=model.hashed_password,
             created_at=model.created_at,
+            is_admin=bool(model.is_admin),
         )
 
     def get_by_id(self, user_id: int) -> User | None:
@@ -45,6 +46,18 @@ class SqlAlchemyUserRepository:
             except IntegrityError as exc:
                 session.rollback()
                 raise UserAlreadyExistsError(f"Пользователь '{username}' уже существует.") from exc
+            session.refresh(model)
+            return self._to_domain(model)
+
+    def set_admin(self, username: str, is_admin: bool) -> User | None:
+        """Назначает или снимает права администратора для пользователя."""
+        stmt = select(UserModel).where(UserModel.username == username)
+        with self._session_factory() as session:
+            model = session.scalar(stmt)
+            if model is None:
+                return None
+            model.is_admin = is_admin
+            session.commit()
             session.refresh(model)
             return self._to_domain(model)
 

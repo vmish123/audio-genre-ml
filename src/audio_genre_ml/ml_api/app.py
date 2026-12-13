@@ -25,7 +25,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
-        logger = setup_logging("fastapi-ml-api")
+        logger = setup_logging("fastapi-ml-api", log_dir=app_settings.logs_dir or None)
         engine: AsyncEngine | None = None
 
         if classification_service is not None:

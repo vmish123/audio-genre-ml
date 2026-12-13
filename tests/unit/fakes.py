@@ -4,6 +4,7 @@ from audio_genre_ml.domain import (
     AudioClipInput,
     AudioMetadata,
     GenrePrediction,
+    LogEntry,
     ModelInfo,
     PredictionRecord,
     User,
@@ -35,6 +36,13 @@ class FakeUserRepository:
         )
         self._users[self._next_id] = user
         self._next_id += 1
+        return user
+
+    def set_admin(self, username: str, is_admin: bool) -> User | None:
+        user = self.get_by_username(username)
+        if user is None:
+            return None
+        user.is_admin = is_admin
         return user
 
 
@@ -171,3 +179,21 @@ class FakeAudioTagEditor:
     def write_tags(self, audio_bytes: bytes, filename: str, metadata: AudioMetadata) -> bytes:
         self.last_written_metadata = metadata
         return audio_bytes + f"|genre={metadata.genre}".encode()
+
+
+class FakeLogReader:
+    def __init__(self, entries: list[LogEntry] | None = None) -> None:
+        self._entries = entries or []
+
+    def read_logs(
+        self,
+        service: str | None = None,
+        level: str | None = None,
+        limit: int = 200,
+    ) -> list[LogEntry]:
+        result = self._entries
+        if service:
+            result = [item for item in result if item.service == service]
+        if level:
+            result = [item for item in result if item.level == level]
+        return result[:limit]

@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     model_name: str = "MIT/ast-finetuned-audioset-10-10-0.4593"
     max_clip_duration_sec: float = 30.0
     uploads_dir: str = "uploads"
+    logs_dir: str = "logs"
 
     def require_database_url(self) -> str:
         """Возвращает sync URL БД или выбрасывает ошибку, если он не задан."""

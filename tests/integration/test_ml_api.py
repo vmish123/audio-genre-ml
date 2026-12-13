@@ -34,7 +34,7 @@ def client() -> Iterator[TestClient]:
     service = GenreClassificationService(classifier=FakeAudioClassifier(prediction=fake_prediction))
     app = create_app(
         classification_service=service,
-        settings=Settings(async_database_url=""),
+        settings=Settings(async_database_url="", logs_dir=""),
     )
     with TestClient(app) as test_client:
         yield test_client
@@ -101,7 +101,7 @@ def test_predict_endpoint_returns_500_on_model_error() -> None:
     )
     app = create_app(
         classification_service=service,
-        settings=Settings(async_database_url=""),
+        settings=Settings(async_database_url="", logs_dir=""),
     )
     with TestClient(app) as test_client:
         response = test_client.post(

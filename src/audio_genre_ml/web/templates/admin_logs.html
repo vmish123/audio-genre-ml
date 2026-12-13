@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Логи сервисов (Admin) - AudioGenre ML{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Журнал логов сервисов</h1>
+    <span class="badge bg-warning text-dark">Режим администратора</span>
+</div>
+
+<form method="get" action="{{ url_for('admin.logs') }}" class="card shadow-sm mb-4">
+    <div class="card-body row g-3 align-items-end">
+        <div class="col-md-4">
+            <label for="service" class="form-label small fw-semibold">Сервис</label>
+            <select id="service" name="service" class="form-select">
+                <option value="" {% if not selected_service %}selected{% endif %}>Все сервисы</option>
+                <option value="flask" {% if selected_service==
+                'flask' %}selected{% endif %}>Flask (Web App)</option>
+                <option value="fastapi" {% if selected_service==
+                'fastapi' %}selected{% endif %}>FastAPI (ML API)</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label for="level" class="form-label small fw-semibold">Уровень</label>
+            <select id="level" name="level" class="form-select">
+                <option value="" {% if not selected_level %}selected{% endif %}>Все уровни</option>
+                <option value="INFO" {% if selected_level==
+                'INFO' %}selected{% endif %}>INFO</option>
+                <option value="WARNING" {% if selected_level==
+                'WARNING' %}selected{% endif %}>WARNING</option>
+                <option value="ERROR" {% if selected_level==
+                'ERROR' %}selected{% endif %}>ERROR</option>
+            </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">Применить / Обновить</button>
+            <a href="{{ url_for('admin.logs') }}" class="btn btn-outline-secondary">Сброс</a>
+        </div>
+    </div>
+</form>
+
+{% if entries %}
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 font-monospace small">
+            <thead class="table-dark">
+            <tr>
+                <th style="width: 90px;">Сервис</th>
+                <th style="width: 90px;">Уровень</th>
+                <th>Сообщение</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for entry in entries %}
+            <tr class="{% if entry.level == 'ERROR' %}table-danger{% elif entry.level == 'WARNING' %}table-warning{% endif %}">
+                <td><span class="badge bg-secondary">{{ entry.service }}</span></td>
+                <td>
+                <span class="badge {% if entry.level == 'ERROR' %}bg-danger{% elif entry.level == 'WARNING' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+                  {{ entry.level }}
+                </span>
+                </td>
+                <td class="text-break">{{ entry.raw_line }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">Записи логов по выбранным фильтрам не найдены.</div>
+{% endif %}
+{% endblock %}

@@ -4,6 +4,7 @@ from audio_genre_ml.domain.entities import (
     AudioClipInput,
     AudioMetadata,
     GenrePrediction,
+    LogEntry,
     ModelInfo,
     PredictionRecord,
     User,
@@ -18,6 +19,8 @@ class UserRepository(Protocol):
     def get_by_username(self, username: str) -> User | None: ...
 
     def create(self, username: str, hashed_password: str) -> User: ...
+
+    def set_admin(self, username: str, is_admin: bool) -> User | None: ...
 
 
 class PredictionRepository(Protocol):
@@ -74,3 +77,11 @@ class AudioFileStorage(Protocol):
     def exists(self, file_key: str) -> bool: ...
 
     def delete(self, file_key: str) -> None: ...
+
+
+class LogReader(Protocol):
+    """Абстракция чтения логов сервисов."""
+
+    def read_logs(
+        self, service: str | None = None, level: str | None = None, limit: int = 200
+    ) -> list[LogEntry]: ...

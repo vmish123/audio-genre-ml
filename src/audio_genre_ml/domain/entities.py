@@ -27,6 +27,7 @@ class User:
     username: str
     hashed_password: str
     created_at: datetime
+    is_admin: bool = False
 
     def __post_init__(self) -> None:
         cleaned = self.username.strip()
@@ -154,3 +155,12 @@ class AudioMetadata:
         if self.cover_data is not None and len(self.cover_data) > MAX_COVER_SIZE_BYTES:
             max_mb = MAX_COVER_SIZE_BYTES // (1024 * 1024)
             raise ValidationError(f"Размер обложки превышает допустимые {max_mb} МБ.")
+
+
+@dataclass(frozen=True, slots=True)
+class LogEntry:
+    """Запись из журнала логов сервиса."""
+
+    service: str
+    level: str
+    raw_line: str

@@ -32,6 +32,7 @@ def test_user_repository_create_and_fetch(session_factory: sessionmaker[Session]
     assert created.id is not None
     assert created.username == "user"
     assert created.hashed_password == "hashed_value"
+    assert created.is_admin is False
 
     by_id = repo.get_by_id(created.id)
     assert by_id is not None
@@ -43,6 +44,9 @@ def test_user_repository_create_and_fetch(session_factory: sessionmaker[Session]
 
     assert repo.get_by_id(9999) is None
     assert repo.get_by_username("nonexistent") is None
+
+    promoted = repo.set_admin("user", True)
+    assert promoted is not None and promoted.is_admin is True
 
 
 def test_user_repository_rejects_duplicate_username(
