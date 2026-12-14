@@ -1,5 +1,5 @@
 # AudioGenre ML
-**AudioGenre ML** - веб-сервис с для определения музыкального жанра аудиозаписей с помощью предобученной PyTorch-модели, а также редактирования метаданных.
+**AudioGenre ML** - веб-сервис для определения музыкального жанра аудиозаписей с помощью предобученной PyTorch-модели, а также редактирования метаданных.
 
 ## Реализованный функционал
 - [x] **Аутентификация и безопасность:** регистрация, вход/выход на сессиях, хэширование паролей с помощью `bcrypt`, защита форм от CSRF, разделение прав обычного пользователя и администратора.
@@ -40,6 +40,120 @@
 - **`infrastructure/`** — реализации протоколов.
 - **`ml_api/` и `web/`** — внешний слой HTTP-обработчиков.
 
+### Файловая структура
+```text
+audio-genre-ml/
+├── .dockerignore                             # Исключения для сборки Docker-образов
+├── .env.example                              # Шаблон переменных окружения
+├── .gitignore                                # Исключения для Git
+├── .pre-commit-config.yaml                   # Хуки ruff, mypy и commitizen
+├── .python-version                           # Версия Python для uv
+├── alembic.ini                               # Конфигурация Alembic
+├── docker-compose.yml                        # Оркестрация контейнеров db, fastapi и flask
+├── Dockerfile.fastapi                        # Образ ML-сервиса
+├── Dockerfile.flask                          # Образ веб-приложения и миграций Alembic
+├── pyproject.toml                            # Зависимости uv (web/ml/db/dev), настройки ruff и mypy
+├── uv.lock                                   # Версии всех пакетов
+│
+├── alembic/                                  # Миграции базы данных PostgreSQL
+│   ├── env.py
+│   ├── script.py.mako
+│   └── versions/
+│       ├── 87b4cdee4632_init_users_and_predictions_tables.py
+│       └── 1e87be520c3a_add_is_admin_to_users.py
+│
+├── src/
+│   └── audio_genre_ml/
+│       ├── __init__.py
+│       ├── config.py                         # Настройки из .env через pydantic-settings
+│       ├── logging_config.py                 # Настройка логирования
+│       │
+│       ├── domain/                           # Бизнес-сущности, правила и протоколы
+│       │   ├── __init__.py
+│       │   ├── entities.py                   # User, AudioClipInput, GenrePrediction, AudioMetadata, LogEntry и др.
+│       │   ├── exceptions.py                 # Доменные исключения
+│       │   └── interfaces.py                 # Protocol-интерфейсы
+│       │
+│       ├── services/                         # Сценарии использования
+│       │   ├── __init__.py
+│       │   ├── admin_service.py              # AdminLogService - логи для админа
+│       │   ├── auth_service.py               # AuthService - регистрация и вход
+│       │   ├── classification_service.py     # GenreClassificationService - оркестрация ML-инференса
+│       │   ├── history_service.py            # PredictionHistoryService - запрос в ML API, история, статистика
+│       │   └── tagging_service.py            # AudioTaggingService - черновики, чтение/запись тегов и экспорт
+│       │
+│       ├── infrastructure/                   # Реализации протоколов
+│       │   ├── __init__.py
+│       │   ├── security.py                   # BcryptPasswordHasher - хэширование паролей
+│       │   ├── audio/
+│       │   │   ├── __init__.py
+│       │   │   ├── file_storage.py           # LocalAudioFileStorage - хранилище аудиофайлов
+│       │   │   └── tag_editor.py             # MutagenAudioTagEditor - теги и обложки через mutagen
+│       │   ├── clients/
+│       │   │   ├── __init__.py
+│       │   │   └── ml_api_client.py          # HttpxMLApiClient - HTTP-клиент Flask -> FastAPI
+│       │   ├── db/
+│       │   │   ├── __init__.py
+│       │   │   ├── models.py                 # ORM-модели UserModel и PredictionModel
+│       │   │   ├── repositories.py           # SQLAlchemy-репозитории
+│       │   │   └── session.py                # Sync/Async движки и SqlAlchemyAsyncHealthChecker
+│       │   ├── logs/
+│       │   │   ├── __init__.py
+│       │   │   └── file_log_reader.py        # FileLogReader - парсинг, очистка ANSI и фильтрация логов
+│       │   └── ml/
+│       │       ├── __init__.py
+│       │       ├── classifier.py             # HuggingFaceAudioClassifier - PyTorch, скользящее окно
+│       │       └── genres.py                 # Словарь жанров
+│       │
+│       ├── ml_api/                           # FastAPI ML API (порт 8000)
+│       │   ├── __init__.py
+│       │   ├── app.py                        # Фабрика create_app, lifespan и HTTP-middleware
+│       │   ├── main.py                       # Точка входа для uvicorn
+│       │   ├── router.py                     # Эндпоинты /predict, /health, /model-info
+│       │   └── schemas.py                    # Pydantic-схемы запросов и ответов
+│       │
+│       └── web/                              # Flask Web App (порт 5000)
+│           ├── __init__.py
+│           ├── app.py                        # Фабрика create_web_app, CSRFProtect, контекст логов
+│           ├── dependencies.py               # WebServices, login_required, admin_required
+│           ├── forms.py                      # Формы Flask-WTF - регистрация, вход, загрузка, теги
+│           ├── main.py                       # Точка входа веб-приложения
+│           ├── promote_admin.py              # CLI-скрипт назначения администратора
+│           ├── routes/
+│           │   ├── __init__.py               # Регистрация всех Blueprint
+│           │   ├── admin.py                  # /admin/logs
+│           │   ├── auth.py                   # /register, /login, /logout
+│           │   ├── predict.py                # /, /workspace, /workspace/audio, /predict, /model
+│           │   └── tracks.py                 # /tracks/<id>, /tracks/<id>/audio, /tracks/<id>/tag, /history
+│           └── templates/                    # Шаблоны
+│               ├── admin_logs.html
+│               ├── base.html
+│               ├── history.html
+│               ├── login.html
+│               ├── model_info.html
+│               ├── register.html
+│               ├── result.html
+│               ├── upload.html
+│               └── workspace.html
+│
+└── tests/                                    # Тесты pytest
+    ├── __init__.py
+    ├── unit/                                 # Модульные тесты
+    │   ├── __init__.py
+    │   ├── fakes.py
+    │   ├── test_admin_logs.py
+    │   ├── test_audio_infrastructure.py
+    │   ├── test_audio_windows.py
+    │   ├── test_auth_service.py
+    │   ├── test_classification_service.py
+    │   ├── test_domain.py
+    │   └── test_history_and_tagging_services.py
+    └── integration/                          # Интеграционные тесты БД, ML API и Web
+        ├── __init__.py
+        ├── test_repositories.py
+        ├── test_ml_api.py
+        └── test_web.py
+```
 
 ## Переменные окружения
 
