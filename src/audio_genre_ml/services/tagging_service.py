@@ -70,14 +70,14 @@ class AudioTaggingService:
         if not record.file_key or not self._file_storage.exists(record.file_key):
             return TrackEditingContext(
                 record=record,
-                metadata=AudioMetadata(genre=record.predicted_genre),
+                metadata=AudioMetadata(genre=record.suggested_genre_tag),
                 has_audio=False,
             )
 
         audio_bytes = self._file_storage.load(record.file_key)
         metadata = self._tag_editor.read_tags(audio_bytes, record.filename)
         if not metadata.genre:
-            metadata.genre = record.predicted_genre
+            metadata.genre = record.suggested_genre_tag
         return TrackEditingContext(record=record, metadata=metadata, has_audio=True)
 
     def get_audio_bytes(self, user_id: int, record_id: int) -> tuple[str, bytes]:
