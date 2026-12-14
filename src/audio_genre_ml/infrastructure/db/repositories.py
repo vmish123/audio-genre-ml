@@ -61,6 +61,13 @@ class SqlAlchemyUserRepository:
             session.refresh(model)
             return self._to_domain(model)
 
+    def list_all(self) -> list[User]:
+        """Возвращает всех пользователей с сортировкой по ID."""
+        stmt = select(UserModel).order_by(UserModel.id.asc())
+        with self._session_factory() as session:
+            models = session.scalars(stmt).all()
+            return [self._to_domain(model) for model in models]
+
 
 class SqlAlchemyPredictionRepository:
     """Реализация PredictionRepository поверх PostgreSQL/SQLAlchemy."""

@@ -1,6 +1,7 @@
+import logging
 from pathlib import Path
 
-from flask import Flask, flash, redirect, url_for
+from flask import Flask, Response, flash, g, redirect, request, url_for
 from flask.typing import ResponseReturnValue
 from flask_wtf.csrf import CSRFProtect
 
@@ -16,14 +17,14 @@ from audio_genre_ml.infrastructure.db import (
 )
 from audio_genre_ml.infrastructure.logs import FileLogReader
 from audio_genre_ml.infrastructure.security import BcryptPasswordHasher
-from audio_genre_ml.logging_config import setup_logging
+from audio_genre_ml.logging_config import get_log_user_id, set_log_user_id, setup_logging
 from audio_genre_ml.services import (
     AdminLogService,
     AudioTaggingService,
     AuthService,
     PredictionHistoryService,
 )
-from audio_genre_ml.web.dependencies import WebServices
+from audio_genre_ml.web.dependencies import WebServices, get_current_user_id
 from audio_genre_ml.web.routes import register_blueprints
 
 
@@ -72,6 +73,36 @@ def create_web_app(
     def request_entity_too_large(_err: object) -> ResponseReturnValue:
         flash("Файл слишком большой (максимальный размер: 50 МБ).", "danger")
         return redirect(url_for("predict.index"))
+
+    # Отключаем дублирующие INFO-логи werkzeug без user_id
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    http_logger = logging.getLogger("audio_genre_ml.web.http")
+
+    @app.before_request
+    def _bind_log_user_context() -> None:
+        g._log_prev_user_id = get_log_user_id()
+        set_log_user_id(get_current_user_id())
+
+    @app.after_request
+    def _log_http_request(response: Response) -> Response:
+        current_uid = get_current_user_id()
+        if current_uid is not None:
+            # Если пользователь только что вошёл в /login, обновляем user_id для лога
+            set_log_user_id(current_uid)
+        if request.path != "/favicon.ico":
+            http_logger.info(
+                "HTTP %s %s -> статус %s (IP: %s)",
+                request.method,
+                request.full_path.rstrip("?"),
+                response.status_code,
+                request.remote_addr or "-",
+            )
+        return response
+
+    @app.teardown_request
+    def _unbind_log_user_context(_exc: BaseException | None) -> None:
+        raw_prev = g.pop("_log_prev_user_id", None)
+        set_log_user_id(raw_prev if isinstance(raw_prev, int) else None)
 
     register_blueprints(app)
     return app

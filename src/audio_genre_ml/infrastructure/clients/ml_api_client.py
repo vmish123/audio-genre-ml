@@ -8,6 +8,7 @@ from audio_genre_ml.domain import (
     ModelInfo,
     PredictionServiceError,
 )
+from audio_genre_ml.logging_config import get_log_user_id
 
 
 class HttpxMLApiClient:
@@ -27,7 +28,7 @@ class HttpxMLApiClient:
         }
         try:
             with httpx.Client(base_url=self._base_url, timeout=self._timeout_sec) as client:
-                response = client.post("/predict", json=payload)
+                response = client.post("/predict", json=payload, headers=self._user_headers())
         except httpx.HTTPError as exc:
             raise PredictionServiceError(
                 f"Не удалось связаться с ML API ({self._base_url}): {exc}"
@@ -60,7 +61,7 @@ class HttpxMLApiClient:
         """Проверяет доступность ML API через GET /health."""
         try:
             with httpx.Client(base_url=self._base_url, timeout=3.0) as client:
-                response = client.get("/health")
+                response = client.get("/health", headers=self._user_headers())
                 return response.status_code == 200
         except httpx.HTTPError:
             return False
@@ -69,7 +70,7 @@ class HttpxMLApiClient:
         """Запрашивает метаинформацию о модели через GET /model-info."""
         try:
             with httpx.Client(base_url=self._base_url, timeout=5.0) as client:
-                response = client.get("/model-info")
+                response = client.get("/model-info", headers=self._user_headers())
                 response.raise_for_status()
         except httpx.HTTPError as exc:
             raise PredictionServiceError(f"Не удалось получить /model-info: {exc}") from exc
@@ -85,3 +86,8 @@ class HttpxMLApiClient:
                 str(k): str(v) for k, v in dict(data.get("feature_schema", {})).items()
             },
         )
+
+    @staticmethod
+    def _user_headers() -> dict[str, str]:
+        uid = get_log_user_id()
+        return {"X-User-Id": str(uid)} if uid is not None else {}

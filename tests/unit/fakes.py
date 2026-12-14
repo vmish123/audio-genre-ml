@@ -45,6 +45,9 @@ class FakeUserRepository:
         user.is_admin = is_admin
         return user
 
+    def list_all(self) -> list[User]:
+        return [self._users[uid] for uid in sorted(self._users)]
+
 
 class FakePasswordHasher:
     """Хэшер паролей для тестов."""
@@ -189,6 +192,7 @@ class FakeLogReader:
         self,
         service: str | None = None,
         level: str | None = None,
+        user_id: int | None = None,
         limit: int = 200,
     ) -> list[LogEntry]:
         result = self._entries
@@ -196,4 +200,6 @@ class FakeLogReader:
             result = [item for item in result if item.service == service]
         if level:
             result = [item for item in result if item.level == level]
+        if user_id is not None:
+            result = [item for item in result if item.user_id == user_id]
         return result[:limit]

@@ -25,16 +25,27 @@
                     {{ form.hidden_tag() }}
                     <div class="mb-3">
                         {{ form.audio_file.label(class="form-label fw-semibold") }}
-                        {{ form.audio_file(class="form-control", accept=".mp3,.wav,.flac,.ogg") }}
+                        {{ form.audio_file(
+                        class="form-control",
+                        id="audioFileInput",
+                        accept=".mp3,.wav,.flac,.ogg",
+                        onchange="var err=document.getElementById('fileSizeError'); var
+                        btn=document.getElementById('uploadSubmitBtn'); var f=this.files&&this.files[0]; if(f && f.size
+                        > {{ max_audio_size_bytes }}){ err.classList.remove('d-none'); btn.disabled=true; } else {
+                        err.classList.add('d-none'); btn.disabled=false; }"
+                        ) }}
                         <div class="form-text">
                             Поддерживаются форматы: <code>.mp3</code>, <code>.wav</code>,
-                            <code>.flac</code>, <code>.ogg</code> (до 50 МБ).
+                            <code>.flac</code>, <code>.ogg</code> (до {{ max_audio_size_bytes // (1024 * 1024) }} МБ).
+                        </div>
+                        <div id="fileSizeError" class="alert alert-danger small mt-2 d-none mb-0">
+                            Файл превышает допустимый размер ({{ max_audio_size_bytes // (1024 * 1024) }} МБ).
                         </div>
                         {% for error in form.audio_file.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                         {% endfor %}
                     </div>
-                    {{ form.submit(class="btn btn-primary btn-lg w-100") }}
+                    {{ form.submit(class="btn btn-primary btn-lg w-100", id="uploadSubmitBtn") }}
                 </form>
             </div>
         </div>

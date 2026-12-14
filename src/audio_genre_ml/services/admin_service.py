@@ -6,6 +6,7 @@ from audio_genre_ml.domain import (
     PermissionDeniedError,
     User,
     UserRepository,
+    ValidationError,
 )
 
 
@@ -27,6 +28,7 @@ class AdminLogService:
         actor_user_id: int,
         service: str | None = None,
         level: str | None = None,
+        user_id: int | None = None,
         limit: int = 200,
     ) -> list[LogEntry]:
         """Возвращает логи сервисов, проверяя права администратора."""
@@ -37,8 +39,24 @@ class AdminLogService:
                 actor_user_id,
             )
             raise PermissionDeniedError("Просмотр логов доступен только администраторам.")
-        return self._log_reader.read_logs(service=service, level=level, limit=limit)
+
+        if user_id is not None and user_id <= 0:
+            raise ValidationError("Идентификатор пользователя должен быть неотрицательным.")
+
+        return self._log_reader.read_logs(
+            service=service,
+            level=level,
+            user_id=user_id,
+            limit=limit,
+        )
 
     def promote_user(self, username: str) -> User | None:
         """Назначает пользователя администратором по имени."""
         return self._user_repo.set_admin(username.strip(), True)
+
+    def list_users(self, actor_user_id: int) -> list[User]:
+        """Возвращает список пользователей для фильтра логов."""
+        actor = self._user_repo.get_by_id(actor_user_id)
+        if actor is None or not actor.is_admin:
+            raise PermissionDeniedError("Список пользователей доступен только администраторам.")
+        return self._user_repo.list_all()

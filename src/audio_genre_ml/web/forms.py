@@ -1,7 +1,7 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField, FileRequired
 from wtforms import FloatField, IntegerField, PasswordField, StringField, SubmitField
-from wtforms.validators import DataRequired, EqualTo, Length, NumberRange, Optional
+from wtforms.validators import DataRequired, EqualTo, Length, NumberRange, Optional, Regexp
 
 
 class RegisterForm(FlaskForm):
@@ -12,6 +12,10 @@ class RegisterForm(FlaskForm):
         validators=[
             DataRequired(message="Введите логин."),
             Length(min=3, max=50, message="Логин должен быть от 3 до 50 символов."),
+            Regexp(
+                r"^[A-Za-z0-9_]+$",
+                message="Логин может содержать только латинские буквы, цифры и знак '_'.",
+            ),
         ],
     )
     password = PasswordField(

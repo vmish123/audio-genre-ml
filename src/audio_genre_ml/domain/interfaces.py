@@ -18,6 +18,8 @@ class UserRepository(Protocol):
 
     def get_by_username(self, username: str) -> User | None: ...
 
+    def list_all(self) -> list[User]: ...
+
     def create(self, username: str, hashed_password: str) -> User: ...
 
     def set_admin(self, username: str, is_admin: bool) -> User | None: ...
@@ -83,7 +85,11 @@ class LogReader(Protocol):
     """Абстракция чтения логов сервисов."""
 
     def read_logs(
-        self, service: str | None = None, level: str | None = None, limit: int = 200
+        self,
+        service: str | None = None,
+        level: str | None = None,
+        user_id: int | None = None,
+        limit: int = 200,
     ) -> list[LogEntry]: ...
 
 

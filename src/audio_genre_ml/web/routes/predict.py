@@ -12,6 +12,7 @@ from audio_genre_ml.domain import (
     ModelInfo,
     PredictionServiceError,
 )
+from audio_genre_ml.domain.entities import MAX_AUDIO_SIZE_BYTES
 from audio_genre_ml.web.dependencies import (
     MIME_BY_EXT,
     get_web_services,
@@ -37,7 +38,12 @@ def index() -> ResponseReturnValue:
         uploaded = form.audio_file.data
         if not isinstance(uploaded, FileStorage) or not uploaded.filename:
             flash("Не удалось прочитать файл.", "danger")
-            return render_template("upload.html", form=form, ml_online=ml_online)
+            return render_template(
+                "upload.html",
+                form=form,
+                ml_online=ml_online,
+                max_audio_size_bytes=MAX_AUDIO_SIZE_BYTES,
+            )
 
         audio_bytes = uploaded.read()
         filename = Path(uploaded.filename).name
@@ -51,13 +57,20 @@ def index() -> ResponseReturnValue:
             )
         except DomainError as exc:
             flash(str(exc), "danger")
-            return render_template("upload.html", form=form, ml_online=ml_online)
+            return render_template(
+                "upload.html",
+                form=form,
+                ml_online=ml_online,
+                max_audio_size_bytes=MAX_AUDIO_SIZE_BYTES,
+            )
 
         session["draft_file_key"] = draft_key
         session["draft_filename"] = filename
         return redirect(url_for("predict.workspace"))
 
-    return render_template("upload.html", form=form, ml_online=ml_online)
+    return render_template(
+        "upload.html", form=form, ml_online=ml_online, max_audio_size_bytes=MAX_AUDIO_SIZE_BYTES
+    )
 
 
 @predict_bp.route("/workspace", methods=["GET"])
