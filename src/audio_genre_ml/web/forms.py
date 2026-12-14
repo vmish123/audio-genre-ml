@@ -90,7 +90,7 @@ class EditTagsForm(FlaskForm):
             NumberRange(min=1000, max=2026, message="Укажите год."),
         ],
     )
-    genre = StringField("Жанр", validators=[Optional(), Length(max=100)])
+    genre = StringField("Жанр", validators=[Optional(), Length(max=200)])
     cover_file = FileField(
         "Новая обложка",
         validators=[

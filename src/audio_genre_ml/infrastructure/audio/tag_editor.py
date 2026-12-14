@@ -1,3 +1,4 @@
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -55,7 +56,11 @@ class MutagenAudioTagEditor:
                 title = str(tags["TIT2"].text[0]) if "TIT2" in tags else ""
                 artist = str(tags["TPE1"].text[0]) if "TPE1" in tags else ""
                 album = str(tags["TALB"].text[0]) if "TALB" in tags else ""
-                genre = str(tags["TCON"].text[0]) if "TCON" in tags else ""
+                genre = (
+                    ", ".join(str(g).strip() for g in tags["TCON"].text if str(g).strip())
+                    if "TCON" in tags
+                    else ""
+                )
                 raw_year = ""
                 if "TDRC" in tags:
                     raw_year = str(tags["TDRC"].text[0])
@@ -97,7 +102,9 @@ class MutagenAudioTagEditor:
                     artist=str(tags.get("artist", [""])[0]),
                     album=str(tags.get("album", [""])[0]),
                     year=self._extract_year(str(tags.get("date", [""])[0])),
-                    genre=str(tags.get("genre", [""])[0]),
+                    genre=", ".join(
+                        str(g).strip() for g in tags.get("genre", []) if str(g).strip()
+                    ),
                     duration_sec=duration_sec,
                     cover_data=cover_data,
                     cover_mime=cover_mime,
@@ -124,6 +131,7 @@ class MutagenAudioTagEditor:
                 raise TaggingError(f"Неподдерживаемый аудиоформат для записи тегов: '{ext}'.")
 
             audio_obj: Any = audio
+            genres_list = self._split_genres(metadata.genre)
             if isinstance(audio, (MP3, WAVE)):
                 if audio_obj.tags is None:
                     audio_obj.add_tags()
@@ -132,7 +140,7 @@ class MutagenAudioTagEditor:
                 tags.add(id3_mod.TIT2(encoding=3, text=metadata.title))
                 tags.add(id3_mod.TPE1(encoding=3, text=metadata.artist))
                 tags.add(id3_mod.TALB(encoding=3, text=metadata.album))
-                tags.add(id3_mod.TCON(encoding=3, text=metadata.genre))
+                tags.add(id3_mod.TCON(encoding=3, text=genres_list or [""]))
                 if metadata.year is not None:
                     tags.add(id3_mod.TDRC(encoding=3, text=str(metadata.year)))
 
@@ -160,7 +168,7 @@ class MutagenAudioTagEditor:
                 tags["title"] = metadata.title
                 tags["artist"] = metadata.artist
                 tags["album"] = metadata.album
-                tags["genre"] = metadata.genre
+                tags["genre"] = genres_list or [""]
                 if metadata.year is not None:
                     tags["date"] = str(metadata.year)
 
@@ -186,3 +194,7 @@ class MutagenAudioTagEditor:
         finally:
             if tmp_path is not None and tmp_path.exists():
                 tmp_path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _split_genres(raw_genre: str) -> list[str]:
+        return [item.strip() for item in re.split(r"[,;]+", raw_genre) if item.strip()]

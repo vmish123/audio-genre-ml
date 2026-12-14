@@ -15,6 +15,23 @@
                     Фрагмент: с {{ record.clip_offset_sec }} ({{ record.clip_duration_sec }} с)
                 </p>
 
+                <div class="alert alert-light border d-flex justify-content-between align-items-center py-2 px-3 mb-3 small">
+                    <span>
+                        Автоподбор для тега:
+                        <strong>{{ record.suggested_genre_tag }}</strong>
+                    </span>
+                    {% if has_audio %}
+                    <button
+                            type="button"
+                            class="btn btn-outline-secondary btn-sm py-0 px-2"
+                            data-genres="{{ record.suggested_genre_tag }}"
+                            onclick="applySuggestedGenres(this.dataset.genres)"
+                    >
+                        Применить
+                    </button>
+                    {% endif %}
+                </div>
+
                 {% if has_audio %}
                 <div class="mb-4">
                     <audio
@@ -36,9 +53,9 @@
                 {% set rel_pct = relative_scores.get(genre, 0) %}
                 <div class="mb-3">
                     <div class="d-flex justify-content-between align-items-center small mb-1">
-              <span>
-                <strong>{{ genre }}</strong>
-              </span>
+                        <span>
+                            <strong>{{ genre }}</strong>
+                        </span>
                         <div class="d-flex align-items-center gap-2">
                             <span class="fw-semibold">{{ rel_pct }}%</span>
                             {% if has_audio %}
@@ -46,9 +63,9 @@
                                     type="button"
                                     class="btn btn-outline-primary btn-sm py-0 px-2"
                                     data-genre="{{ genre }}"
-                                    onclick="document.getElementById('genre').value = this.dataset.genre"
+                                    onclick="toggleGenreTag(this.dataset.genre)"
                             >
-                                Выбрать
+                                добавить / убрать
                             </button>
                             {% endif %}
                         </div>
@@ -112,9 +129,7 @@
                             {{ form.cover_file(
                             class="form-control form-control-sm",
                             accept=".jpg,.jpeg,.png",
-                            onchange="if(this.files && this.files[0]){ var img=document.getElementById('coverPreview');
-                            img.src=URL.createObjectURL(this.files[0]); img.classList.remove('d-none'); var
-                            ph=document.getElementById('coverPlaceholder'); if(ph) ph.classList.add('d-none'); }"
+                            onchange="previewCoverImage(this)"
                             ) }}
                             <div class="form-text small">
                                 Оставьте пустым, чтобы сохранить текущую обложку.
@@ -142,7 +157,7 @@
                     </div>
                     <div class="mb-4">
                         {{ form.genre.label(class="form-label fw-semibold") }}
-                        {{ form.genre(class="form-control", id="genre") }}
+                        {{ form.genre(class="form-control", id="genre", placeholder="Например: Rock, Heavy Metal") }}
                     </div>
 
                     {% if has_audio %}
@@ -166,4 +181,39 @@
         К истории запросов
     </a>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleGenreTag(genre) {
+        const input = document.getElementById('genre');
+        const current = input.value
+            .split(/[,;]+/)
+            .map((item) => item.trim())
+            .filter(Boolean);
+        const idx = current.indexOf(genre);
+        if (idx === -1) {
+            current.push(genre);
+        } else {
+            current.splice(idx, 1);
+        }
+        input.value = current.join(', ');
+    }
+
+    function applySuggestedGenres(genresCsv) {
+        document.getElementById('genre').value = genresCsv;
+    }
+
+    function previewCoverImage(fileInput) {
+        if (fileInput.files && fileInput.files[0]) {
+            const img = document.getElementById('coverPreview');
+            img.src = URL.createObjectURL(fileInput.files[0]);
+            img.classList.remove('d-none');
+            const placeholder = document.getElementById('coverPlaceholder');
+            if (placeholder) {
+                placeholder.classList.add('d-none');
+            }
+        }
+    }
+</script>
 {% endblock %}

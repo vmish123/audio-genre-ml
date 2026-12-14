@@ -19,6 +19,9 @@ USERNAME_PATTERN: re.Pattern[str] = re.compile(r"^[A-Za-z0-9_]+$")
 MIN_RELEASE_YEAR: int = 1000
 MAX_RELEASE_YEAR: int = 2026
 MAX_COVER_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 МБ
+AUTO_GENRE_MAX_DIFF: float = 0.15
+AUTO_GENRE_MIN_RATIO: float = 0.5
+AUTO_GENRE_LIMIT: int = 3
 
 
 @dataclass(slots=True)
@@ -152,6 +155,31 @@ class PredictionRecord:
         if rel_scores:
             return max(rel_scores.values())
         return round(self.confidence * 100.0, 1)
+
+    @property
+    def suggested_genres(self) -> list[str]:
+        """Возвращает один или несколько жанров, близких по уверенности к лидеру."""
+        if not self.top_scores:
+            return [self.predicted_genre]
+
+        sorted_scores = sorted(
+            self.top_scores.items(),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+        _, top_score = sorted_scores[0]
+        selected = [
+            genre
+            for genre, score in sorted_scores
+            if (top_score - score) <= AUTO_GENRE_MAX_DIFF
+            and score >= (top_score * AUTO_GENRE_MIN_RATIO)
+        ]
+        return selected[:AUTO_GENRE_LIMIT] or [self.predicted_genre]
+
+    @property
+    def suggested_genre_tag(self) -> str:
+        """Возвращает строку рекомендованных жанров через запятую."""
+        return ", ".join(self.suggested_genres)
 
 
 @dataclass(slots=True)
