@@ -197,7 +197,9 @@ def test_admin_logs_route_requires_admin_role(tmp_path: Path) -> None:
     logs_dir = tmp_path / "logs"
     logs_dir.mkdir()
     (logs_dir / "flask-web-app.log").write_text(
-        "2026-12-13 12:00:00 | ERROR: [flask-web-app]  test - Тестовая ошибка\n",
+        "2026-12-13 12:00:00 | ERROR: [flask-web-app]  test - Тестовая ошибка\n"
+        "2026-12-13 12:00:00 | ERROR: [flask-web-app]  test - Ошибка юзера (user_id=1)\n"
+        "2026-12-13 12:01:00 | INFO: [flask-web-app]  test - Действие второго (user_id=2)\n",
         encoding="utf-8",
     )
 
@@ -229,4 +231,46 @@ def test_admin_logs_route_requires_admin_role(tmp_path: Path) -> None:
         user_repo.set_admin("user1", True)
         resp = client.get("/admin/logs")
         assert resp.status_code == 200
+        assert "Ошибка юзера" in resp.get_data(as_text=True)
+
+        filtered_resp = client.get("/admin/logs?user_id=2")
+        assert filtered_resp.status_code == 200
+        filtered_html = filtered_resp.get_data(as_text=True)
+        assert "Действие второго" in filtered_html
+        assert "Ошибка юзера" not in filtered_html
+        assert resp.status_code == 200
         assert "Тестовая ошибка" in resp.get_data(as_text=True)
+        assert "1 - user1 (admin)" in resp.get_data(as_text=True)
+
+
+def test_http_requests_are_logged_with_user_id(tmp_path: Path) -> None:
+    logs_dir = tmp_path / "logs"
+    user_repo = FakeUserRepository()
+    pred_repo = FakePredictionRepository()
+    hasher = BcryptPasswordHasher(rounds=4)
+    file_storage = LocalAudioFileStorage(tmp_path)
+    tag_editor = MutagenAudioTagEditor()
+    services = WebServices(
+        auth_service=AuthService(user_repo, hasher),
+        history_service=PredictionHistoryService(FakeMLApiClient(), pred_repo, file_storage),
+        tagging_service=AudioTaggingService(tag_editor, file_storage, pred_repo),
+        admin_log_service=AdminLogService(FileLogReader(logs_dir), user_repo),
+    )
+    app = create_web_app(
+        services=services,
+        settings=Settings(flask_secret_key="test-secret-key", logs_dir=str(logs_dir)),
+        enable_csrf=False,
+    )
+
+    with app.test_client() as client:
+        client.post(
+            "/register",
+            data={"username": "user", "password": "secret123", "confirm_password": "secret123"},
+        )
+        client.post("/login", data={"username": "user", "password": "secret123"})
+        client.get("/history")
+
+    reader = FileLogReader(logs_dir)
+    user1_entries = reader.read_logs(user_id=1)
+    assert any("HTTP GET /history -> статус 200" in entry.message for entry in user1_entries)
+    assert any("HTTP POST /login -> статус 302" in entry.message for entry in user1_entries)

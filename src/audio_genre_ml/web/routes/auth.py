@@ -62,9 +62,14 @@ def login() -> ResponseReturnValue:
 @auth_bp.route("/logout", methods=["POST"])
 def logout() -> ResponseReturnValue:
     """Выход из системы и очистка сессии."""
+    user_id = get_current_user_id()
     username = session.get("username")
     session.clear()
     if username:
-        logger.info("Пользователь '%s' вышел из системы.", username)
+        logger.info(
+            "Пользователь '%s' вышел из системы (user_id=%s).",
+            username,
+            user_id,
+        )
     flash("Вы вышли из системы.", "info")
     return redirect(url_for("auth.login"))

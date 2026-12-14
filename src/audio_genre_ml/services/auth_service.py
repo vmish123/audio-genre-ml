@@ -50,7 +50,7 @@ class AuthService:
         hashed_password = self._password_hasher.hash(raw_password)
         created_user = self._user_repo.create(candidate.username, hashed_password)
         self._logger.info(
-            "Зарегистрирован новый пользователь '%s' (id=%s).",
+            "Зарегистрирован новый пользователь '%s' (user_id=%s).",
             created_user.username,
             created_user.id,
         )
@@ -69,7 +69,7 @@ class AuthService:
             raise InvalidCredentialsError("Неверный логин или пароль.")
 
         self._logger.info(
-            "Пользователь '%s' успешно авторизовался (id=%s).",
+            "Пользователь '%s' успешно авторизовался (user_id=%s).",
             user.username,
             user.id,
         )

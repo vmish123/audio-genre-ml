@@ -1,4 +1,5 @@
 from audio_genre_ml.domain.entities import (
+    MAX_AUDIO_SIZE_BYTES,
     AudioClipInput,
     AudioMetadata,
     GenrePrediction,
@@ -62,4 +63,5 @@ __all__ = [
     "HistoryStats",
     "TrackEditingContext",
     "AsyncDatabaseHealthChecker",
+    "MAX_AUDIO_SIZE_BYTES",
 ]

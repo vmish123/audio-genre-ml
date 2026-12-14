@@ -9,7 +9,7 @@
 
 <form method="get" action="{{ url_for('admin.logs') }}" class="card shadow-sm mb-4">
     <div class="card-body row g-3 align-items-end">
-        <div class="col-md-4">
+        <div class="col-md-3">
             <label for="service" class="form-label small fw-semibold">Сервис</label>
             <select id="service" name="service" class="form-select">
                 <option value="" {% if not selected_service %}selected{% endif %}>Все сервисы</option>
@@ -19,7 +19,7 @@
                 'fastapi' %}selected{% endif %}>FastAPI (ML API)</option>
             </select>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-3">
             <label for="level" class="form-label small fw-semibold">Уровень</label>
             <select id="level" name="level" class="form-select">
                 <option value="" {% if not selected_level %}selected{% endif %}>Все уровни</option>
@@ -31,7 +31,18 @@
                 'ERROR' %}selected{% endif %}>ERROR</option>
             </select>
         </div>
-        <div class="col-md-4 d-flex gap-2">
+        <div class="col-md-3">
+            <label for="user_id" class="form-label small fw-semibold">Пользователь</label>
+            <select id="user_id" name="user_id" class="form-select">
+                <option value="" {% if not selected_user_id %}selected{% endif %}>Все пользователи</option>
+                {% for u in users %}
+                <option value="{{ u.id }}" {% if selected_user_id== (u.id|string) %}selected{% endif %}>{{ u.id }} - {{
+                    u.username }}{% if u.is_admin %} (admin){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary flex-grow-1">Применить</button>
             <a href="{{ url_for('admin.logs') }}" class="btn btn-outline-secondary">Сброс</a>
         </div>
@@ -41,24 +52,36 @@
 {% if entries %}
 <div class="card shadow-sm">
     <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0 font-monospace small">
+        <table class="table table-sm table-hover align-middle mb-0 small">
             <thead class="table-dark">
             <tr>
+                <th style="width: 155px;">Время</th>
                 <th style="width: 90px;">Сервис</th>
                 <th style="width: 90px;">Уровень</th>
+                <th style="width: 90px;">User ID</th>
                 <th>Сообщение</th>
             </tr>
             </thead>
             <tbody>
             {% for entry in entries %}
             <tr class="{% if entry.level == 'ERROR' %}table-danger{% elif entry.level == 'WARNING' %}table-warning{% endif %}">
+                <td class="text-muted font-monospace">
+                    {{ entry.timestamp or '—' }}
+                </td>
                 <td><span class="badge bg-secondary">{{ entry.service }}</span></td>
                 <td>
                 <span class="badge {% if entry.level == 'ERROR' %}bg-danger{% elif entry.level == 'WARNING' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
                   {{ entry.level }}
                 </span>
                 </td>
-                <td class="text-break">{{ entry.raw_line }}</td>
+                <td>
+                    {% if entry.user_id is not none %}
+                    <span class="badge bg-dark">id={{ entry.user_id }}</span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td class="text-break">{{ entry.message or entry.raw_line }}</td>
             </tr>
             {% endfor %}
             </tbody>

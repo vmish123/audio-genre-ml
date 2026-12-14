@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ MIN_CLIP_DURATION_SEC: float = 1.0
 MAX_CLIP_DURATION_SEC: float = 30.0
 MIN_USERNAME_LEN: int = 3
 MAX_USERNAME_LEN: int = 50
+USERNAME_PATTERN: re.Pattern[str] = re.compile(r"^[A-Za-z0-9_]+$")
 MIN_RELEASE_YEAR: int = 1000
 MAX_RELEASE_YEAR: int = 2026
 MAX_COVER_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 МБ
@@ -36,8 +38,10 @@ class User:
                 f"Имя пользователя должно содержать от {MIN_USERNAME_LEN} "
                 f"до {MAX_USERNAME_LEN} символов."
             )
-        if " " in cleaned:
-            raise InvalidUsernameError("Имя пользователя не должно содержать пробелы.")
+        if not USERNAME_PATTERN.fullmatch(cleaned):
+            raise InvalidUsernameError(
+                "Логин может содержать только латинские буквы, цифры и знак '_'."
+            )
         self.username = cleaned
 
 
@@ -184,6 +188,9 @@ class LogEntry:
     service: str
     level: str
     raw_line: str
+    user_id: int | None = None
+    timestamp: str = ""
+    message: str = ""
 
 
 @dataclass(frozen=True, slots=True)
